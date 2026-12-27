@@ -1,0 +1,416 @@
+package com.voidrecord.client;
+
+import com.voidrecord.RecordOption;
+import com.voidrecord.SoundKeys;
+import com.voidrecord.Voice;
+import com.voidrecord.audio.*;
+import com.voidrecord.net.Payloads;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+
+/** The recorder: the original sound on the left, yours on the right. */
+public class RecordScreen extends Screen {
+    private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55, RED = 0xFFFF5555, GRAY = 0xFFCCCCCC, DARK = 0xFFAAAAAA;
+    private static final Component HINT = Component.literal("O = play original  |  R = record  |  P = play yours");
+    private static final int COUNTDOWN = 3;
+
+    /** @param sound null if there was nothing to hear */
+    private record Result(Pcm sound, float score, int variant) {}
+
+    private final Identifier key;
+    private final boolean fromList;
+    private List<Pcm> originals;
+    private int variant;
+    /** Exactly what the microphone heard. Everything else starts from this, so effects can be changed later. */
+    private Pcm raw;
+    private Result result;
+    private Effects effects = Effects.NONE;
+    private int calculations;
+    private Microphone mic;
+    private long countdownEnd;
+    private boolean closed, micFailed;
+
+    // layout
+    /** Not enough space for the long labels. */
+    private boolean narrow;
+    private int half, leftX, rightX, waveY, waveH;
+    private Button playButton, variantButton, playTakeButton, recordButton, completeButton, reverseButton, echoButton;
+    private PitchSlider pitchSlider;
+    private float[] originalWave, takeWave;
+
+    RecordScreen(Identifier key, boolean fromList) {
+        super(Component.literal("Create sound for: " + SoundKeys.displayName(key)));
+        this.key = key;
+        this.fromList = fromList;
+        Originals.load(key).thenAcceptAsync(loaded -> {
+            originals = loaded;
+            originalWave = null;
+            calculate();
+        }, minecraft);
+    }
+
+    public Identifier key() { return key; }
+    public float score() { return result == null ? -1 : result.score; }
+    public boolean isRecording() { return mic != null; }
+    public boolean isReady() { return originals != null; }
+    public boolean isComplete() { return result != null && result.sound != null && (required() == 0 || result.score >= required()); }
+
+    private static int required() { return ClientOptions.get(RecordOption.REQUIRED_MATCH); }
+
+    // ------------------------------------------------------------------ layout
+
+    @Override
+    protected void init() {
+        half = Math.min(width / 2 - 16, 260);
+        narrow = half < 226;
+        leftX = width / 2 - 8 - half;
+        rightX = width / 2 + 8;
+        waveY = 74;
+        waveH = Math.clamp(height - waveY - 104, 30, 130);
+        originalWave = null;
+        takeWave = null;
+        int row = waveY + waveH + 6;
+        playButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playOriginal()).bounds(0, row, 60, 20).build());
+        variantButton = addRenderableWidget(Button.builder(Component.empty(), b -> nextVariant()).bounds(0, row, 76, 20)
+                .tooltip(Tooltip.create(Component.literal("The game picks one of these every time. You can match any of them."))).build());
+        playTakeButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playTake()).bounds(0, row, 60, 20).build());
+        recordButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleRecording()).bounds(0, row, 60, 20).build());
+        completeButton = addRenderableWidget(Button.builder(Component.literal("Complete").withStyle(ChatFormatting.GREEN), b -> complete()).bounds(0, row, 70, 20).build());
+        int effectW = Math.min(half, 236);
+        int x = rightX + (half - effectW) / 2, y = row + 26, w = (effectW - 8) / 3;
+        int pitchW = narrow ? effectW - 8 - 84 : w, reverseW = narrow ? 50 : w, echoW = narrow ? 34 : w;
+        pitchSlider = addRenderableWidget(new PitchSlider(x, y, pitchW));
+        reverseButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(new Effects(effects.pitch(), !effects.reverse(), effects.echo())))
+                .bounds(x + pitchW + 4, y, reverseW, 16).build());
+        echoButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(new Effects(effects.pitch(), effects.reverse(), !effects.echo())))
+                .bounds(x + pitchW + reverseW + 8, y, echoW, 16).build());
+        addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(width / 2 - 50, height - 26, 100, 20).build());
+        refresh();
+    }
+
+    /** Puts buttons next to each other in the middle of one side. */
+    private static void arrange(int x, int width, Button... buttons) {
+        int total = -4;
+        for (Button b : buttons) if (b.isVisible()) total += b.getWidth() + 4;
+        int at = x + (width - total) / 2;
+        for (Button b : buttons) {
+            if (!b.isVisible()) continue;
+            b.setX(at);
+            at += b.getWidth() + 4;
+        }
+    }
+
+    private void refresh() {
+        if (playButton == null) return;
+        boolean busy = mic != null || countdownEnd != 0, done = isComplete() && !busy;
+        playButton.active = !busy && originals != null && !originals.isEmpty();
+        variantButton.setVisible(originals != null && originals.size() > 1);
+        variantButton.active = !busy;
+        if (variantButton.isVisible()) variantButton.setMessage(Component.literal("Variant " + (variant + 1) + "/" + originals.size()));
+        playTakeButton.active = !busy && result != null && result.sound != null;
+        recordButton.setMessage(busy ? Component.literal("Stop").withStyle(ChatFormatting.RED) : Component.literal(!done ? "Record" : narrow ? "Again" : "Record Again"));
+        recordButton.setWidth(!done ? 60 : narrow ? 42 : 84);
+        playTakeButton.setWidth(done && narrow ? 38 : 60);
+        completeButton.setWidth(narrow ? 56 : 70);
+        completeButton.setVisible(done);
+        pitchSlider.active = reverseButton.active = echoButton.active = !busy && raw != null;
+        reverseButton.setMessage(switchLabel("Reverse", effects.reverse()));
+        echoButton.setMessage(switchLabel("Echo", effects.echo()));
+        arrange(leftX, half, playButton, variantButton);
+        arrange(rightX, half, playTakeButton, recordButton, completeButton);
+    }
+
+    private Component switchLabel(String name, boolean on) {
+        Component label = Component.literal(narrow ? name : name + (on ? ": ON" : ": OFF"));
+        return on ? label.copy().withStyle(ChatFormatting.GREEN) : label;
+    }
+
+    private class PitchSlider extends AbstractSliderButton {
+        PitchSlider(int x, int y, int width) {
+            super(x, y, width, 16, Component.empty(), (effects.pitch() + Effects.MAX_PITCH) / (2.0 * Effects.MAX_PITCH));
+            setTooltip(Tooltip.create(Component.literal("Higher is also shorter, and lower is longer.")));
+            updateMessage();
+        }
+
+        private int semitones() { return (int) Math.round(value * 2 * Effects.MAX_PITCH) - Effects.MAX_PITCH; }
+
+        @Override
+        protected void updateMessage() { setMessage(Component.literal("Pitch: " + (semitones() > 0 ? "+" : "") + semitones())); }
+
+        @Override
+        protected void applyValue() {
+            if (semitones() != effects.pitch()) setEffects(new Effects(semitones(), effects.reverse(), effects.echo()));
+        }
+    }
+
+    // ------------------------------------------------------------------ sounds
+
+    private Pcm original() { return originals == null || originals.isEmpty() ? null : originals.get(variant); }
+
+    private void playOriginal() {
+        if (original() != null) Playback.play(original());
+    }
+
+    private void nextVariant() {
+        variant = (variant + 1) % originals.size();
+        originalWave = null;
+        takeWave = null;
+        playOriginal();
+        refresh();
+    }
+
+    private void playTake() {
+        if (result != null && result.sound != null) Playback.play(result.sound);
+    }
+
+    private void setEffects(Effects changed) {
+        effects = changed;
+        calculate();
+        refresh();
+    }
+
+    private void toggleRecording() {
+        if (mic != null) {
+            finishRecording();
+        } else if (countdownEnd != 0) {
+            countdownEnd = 0;
+        } else {
+            Playback.stop();
+            if (PersonalOptions.countdown) countdownEnd = Util.getMillis() + COUNTDOWN * 1000L;
+            else startRecording();
+        }
+        refresh();
+    }
+
+    private void startRecording() {
+        countdownEnd = 0;
+        micFailed = false;
+        float longest = 0;
+        if (originals != null) for (Pcm p : originals) longest = Math.max(longest, p.seconds());
+        mic = Microphone.record(Math.clamp((int) Math.ceil(longest * 2 + 3), 6, Take.MAX_SECONDS));
+    }
+
+    private void finishRecording() {
+        Pcm heard = mic.result();
+        micFailed = mic.failed();
+        mic.stop();
+        mic = null;
+        if (micFailed) return;
+        raw = heard;
+        effects = Effects.NONE;
+        if (pitchSlider != null) rebuildWidgets(); // puts the slider back to the middle
+        calculate();
+    }
+
+    /** Cleans and compares the recording on another thread. */
+    private void calculate() {
+        if (raw == null || originals == null) return;
+        int number = ++calculations;
+        Pcm input = raw;
+        Effects using = effects;
+        List<Pcm> compare = originals;
+        Cleaner.Mode mode = PersonalOptions.cleaning;
+        CompletableFuture.supplyAsync(() -> calculate(input, using, compare, mode), Util.backgroundExecutor()).thenAcceptAsync(done -> {
+            if (number != calculations || mic != null) return; // something newer is on its way
+            result = done;
+            if (done.sound != null && !compare.isEmpty() && variant != done.variant) {
+                variant = done.variant;
+                originalWave = null;
+            }
+            takeWave = null;
+            refresh();
+        }, minecraft);
+    }
+
+    private static Result calculate(Pcm input, Effects effects, List<Pcm> originals, Cleaner.Mode mode) {
+        Pcm clean = Cleaner.clean(input, mode);
+        if (clean == null) return new Result(null, 0, 0);
+        Pcm changed = effects.apply(clean).limit(Take.MAX_SECONDS);
+        float best = -1;
+        int variant = 0;
+        for (int i = 0; i < originals.size(); i++) {
+            float score = Scorer.score(originals.get(i), changed);
+            if (score > best) {
+                best = score;
+                variant = i;
+            }
+        }
+        // about as loud as the original, but very quiet ones would only be noise
+        float level = originals.isEmpty() ? 0.12f : Math.clamp(Cleaner.level(originals.get(variant)), 0.05f, 0.25f);
+        // the same number that's on the screen decides
+        return new Result(Cleaner.normalize(changed, level), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
+    }
+
+    // ------------------------------------------------------------------ closing
+
+    private void complete() {
+        if (!isComplete()) return;
+        closed = true;
+        Take take = Take.of(result.sound);
+        ClientPlayNetworking.send(new Payloads.SubmitTake(key, result.score, take));
+        // the list pauses the game, so the answer of the server may take a while
+        ClientTakes.accept(key, new Voice(minecraft.player.getName().getString(), required() > 0 ? result.score : Voice.UNSCORED), take);
+        Hearing.onClosed(key, true);
+        leave();
+    }
+
+    /** Tells the server that someone else can record this now. */
+    void cancel() {
+        if (closed) return;
+        closed = true;
+        Hearing.onClosed(key, false);
+        if (ClientPlayNetworking.canSend(Payloads.CancelRecord.ID)) ClientPlayNetworking.send(new Payloads.CancelRecord(key));
+    }
+
+    @Override
+    public void onClose() {
+        cancel();
+        leave();
+    }
+
+    private void leave() { minecraft.gui.setScreen(fromList ? new DoOverScreen(null) : null); }
+
+    @Override
+    public void removed() {
+        countdownEnd = 0;
+        if (mic != null) finishRecording();
+        Playback.stop();
+        if (!closed) Hearing.onReplaced(this);
+        super.removed();
+    }
+
+    @Override
+    public void tick() {
+        if (countdownEnd != 0 && Util.getMillis() >= countdownEnd) {
+            startRecording();
+            refresh();
+        }
+        if (mic != null && (mic.isFull() || mic.failed())) {
+            finishRecording();
+            refresh();
+        }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        switch (event.shortcutKey()) {
+            case 'r' -> toggleRecording();
+            case 'o' -> { if (playButton.active) playOriginal(); }
+            case 'p' -> { if (playTakeButton.active) playTake(); }
+            default -> { return super.keyPressed(event); }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+
+    // ------------------------------------------------------------------ drawing
+
+    private static String seconds(float s) { return String.format(Locale.ROOT, "%.1fs", s); }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        super.extractRenderState(ctx);
+        Shapes shapes = Shapes.start(ctx);
+        ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW)), width / 2, 8, 0xFFFFFFFF);
+        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
+        shapes.fill(width / 2, 34, width / 2 + 1, waveY + waveH + 48, 0x60FFFFFF);
+        ctx.text(font, "Original:", leftX, 36, GRAY);
+        ctx.text(font, "Yours:", rightX, 36, GRAY);
+        for (int x : new int[]{leftX, rightX}) {
+            shapes.fill(x - 1, waveY - 1, x + half + 1, waveY + waveH + 1, 0xFF000000);
+            shapes.fill(x, waveY, x + half, waveY + waveH, 0xFF20242E);
+        }
+        drawOriginal(ctx, shapes);
+        drawTake(ctx, shapes);
+        if (required() > 0 && result != null && mic == null) drawScore(ctx);
+        ctx.centeredText(font, HINT, width / 2, height - 38, DARK);
+    }
+
+    private void drawScore(GuiGraphicsExtractor ctx) {
+        String mine = String.format(Locale.ROOT, "%.1f%%", result.score), needed = "/" + required() + "%";
+        // twice as big as normal text
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(rightX + half / 2f - font.width(mine + needed), 50);
+        ctx.pose().scale(2, 2);
+        ctx.text(font, mine, 0, 0, isComplete() ? GREEN : result.score > required() * 0.7f ? YELLOW : RED);
+        ctx.text(font, needed, font.width(mine), 0, GRAY);
+        ctx.pose().popMatrix();
+    }
+
+    /** Both waves have the same scale, so you can see which one is longer. */
+    private float scale() {
+        float a = original() == null ? 0 : original().seconds(), b = result == null || result.sound == null ? 0 : result.sound.seconds();
+        return Math.max(0.1f, Math.max(a, b));
+    }
+
+    private void drawWave(Shapes shapes, float[] wave, Pcm pcm, int x, int color, int bright) {
+        shapes.fill(x, waveY + waveH / 2, x + half, waveY + waveH / 2 + 1, 0x30FFFFFF);
+        float position = Playback.position(pcm);
+        int played = position < 0 ? 0 : (int) (position / pcm.seconds() * wave.length);
+        shapes.wave(wave, 0.92f / Math.max(0.01f, pcm.peak()), x, waveY + waveH / 2, waveH, color, bright, played);
+        if (position >= 0) shapes.fill(x + played, waveY, x + played + 1, waveY + waveH, 0xFFFFFFFF);
+    }
+
+    private void drawOriginal(GuiGraphicsExtractor ctx, Shapes shapes) {
+        Pcm pcm = original();
+        if (pcm == null) {
+            ctx.centeredText(font, Component.literal(originals == null ? "Loading..." : "This one has no sound, so anything goes."), leftX + half / 2, waveY + waveH / 2 - 4, GRAY);
+            return;
+        }
+        int w = Math.max(1, Math.round(pcm.seconds() / scale() * half));
+        if (originalWave == null || originalWave.length != w) originalWave = Shapes.columns(pcm, w);
+        drawWave(shapes, originalWave, pcm, leftX, 0xFF4C8DFF, 0xFFA9C9FF);
+        String length = seconds(pcm.seconds());
+        ctx.text(font, length, leftX + half - font.width(length), 36, DARK);
+    }
+
+    private void drawTake(GuiGraphicsExtractor ctx, Shapes shapes) {
+        int middle = rightX + half / 2, y = waveY + waveH / 2 - 4;
+        if (countdownEnd != 0) {
+            ctx.centeredText(font, Component.literal(String.valueOf((countdownEnd - Util.getMillis()) / 1000 + 1)), middle, y, YELLOW);
+        } else if (mic != null) {
+            float[] levels = mic.levels();
+            int total = Math.round(mic.maxSeconds() * Microphone.LEVELS), last = 0;
+            // quiet voices should be easy to see too, but not the noise of a silent room
+            float loudest = 0.2f;
+            for (float l : levels) loudest = Math.max(loudest, l);
+            for (int i = 0; i < levels.length; i++) {
+                int end = (i + 1) * half / total, loud = Math.round(levels[i] / loudest * 0.92f * waveH / 2);
+                shapes.fill(rightX + last, waveY + waveH / 2 - loud, rightX + end, waveY + waveH / 2 + loud + 1, 0xFFFF6B6B);
+                last = end;
+            }
+            ctx.text(font, Component.literal("Recording " + seconds(mic.seconds()) + " / " + seconds(mic.maxSeconds())), rightX, 54, RED);
+        } else if (micFailed) {
+            ctx.centeredText(font, Component.literal("Could not open your microphone."), middle, y - 5, RED);
+            ctx.centeredText(font, Component.literal("You can choose another one in the options."), middle, y + 6, GRAY);
+        } else if (raw == null) {
+            ctx.centeredText(font, Component.literal("Press Record and make the sound!"), middle, y, GRAY);
+        } else if (result == null) {
+            ctx.centeredText(font, Component.literal("Comparing..."), middle, y, GRAY);
+        } else if (result.sound == null) {
+            ctx.centeredText(font, Component.literal("Didn't hear anything. Try again, a bit louder."), middle, y, YELLOW);
+        } else {
+            Pcm pcm = result.sound;
+            int w = Math.max(1, Math.round(pcm.seconds() / scale() * half));
+            if (takeWave == null || takeWave.length != w) takeWave = Shapes.columns(pcm, w);
+            drawWave(shapes, takeWave, pcm, rightX, isComplete() ? 0xFF4CC26A : 0xFFE0A030, isComplete() ? 0xFFB5F0C4 : 0xFFFFDFA0);
+            String length = seconds(pcm.seconds());
+            ctx.text(font, length, rightX + half - font.width(length), 36, DARK);
+        }
+    }
+}

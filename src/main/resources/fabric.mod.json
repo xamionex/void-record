@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "voidrecord",
+  "version": "${version}",
+  "name": "Void Record",
+  "description": "The world starts out silent. The first time you hear something, you make its sound with your microphone, for everyone, forever.",
+  "authors": ["You & friends"],
+  "license": "MIT",
+  "icon": "assets/voidrecord/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.voidrecord.VoidRecord"],
+    "client": ["com.voidrecord.client.VoidRecordClient"],
+    "modmenu": ["com.voidrecord.client.ModMenuIntegration"],
+    "voicechat": ["com.voidrecord.client.VoiceChatIntegration"]
+  },
+  "mixins": [
+    { "config": "voidrecord.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "voicechat": "*"
+  }
+}

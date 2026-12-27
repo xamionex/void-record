@@ -1,0 +1,171 @@
+package com.voidrecord.net;
+
+import com.voidrecord.RecordOption;
+import com.voidrecord.Voice;
+import com.voidrecord.VoidRecord;
+import com.voidrecord.audio.Take;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class Payloads {
+    private Payloads() {}
+
+    /** The longest recording, and some room for the rest. */
+    public static final int MAX_BYTES = Take.MAX_BYTES + 1024;
+
+    private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> id(String name) {
+        return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, name));
+    }
+
+    private static void writeTake(RegistryFriendlyByteBuf buf, Take take) {
+        buf.writeVarInt(take.rate());
+        buf.writeVarInt(take.length());
+        buf.writeByteArray(take.data());
+    }
+
+    private static Take readTake(RegistryFriendlyByteBuf buf) {
+        return new Take(buf.readVarInt(), buf.readVarInt(), buf.readByteArray(Take.MAX_BYTES));
+    }
+
+    /** Server -> client: the options of this world, and whether this player can change them. */
+    public record Options(int[] values, boolean editable) implements CustomPacketPayload {
+        public static final Type<Options> ID = id("options");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Options> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeVarIntArray(p.values); buf.writeBoolean(p.editable); },
+                buf -> new Options(buf.readVarIntArray(64), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: everything that's recorded already. The recordings themselves follow bit by bit. */
+    public record Known(Map<Identifier, Voice> voices) implements CustomPacketPayload {
+        public static final Type<Known> ID = id("known");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Known> CODEC = StreamCodec.ofMember(
+                (p, buf) -> {
+                    buf.writeVarInt(p.voices.size());
+                    p.voices.forEach((key, voice) -> { buf.writeIdentifier(key); voice.write(buf); });
+                },
+                buf -> {
+                    Map<Identifier, Voice> voices = new LinkedHashMap<>();
+                    for (int i = buf.readVarInt(); i > 0; i--) voices.put(buf.readIdentifier(), Voice.read(buf));
+                    return new Known(voices);
+                });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: a finished recording. */
+    public record SyncTake(Identifier key, Voice voice, Take take) implements CustomPacketPayload {
+        public static final Type<SyncTake> ID = id("sync_take");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SyncTake> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); p.voice.write(buf); writeTake(buf, p.take); },
+                buf -> new SyncTake(buf.readIdentifier(), Voice.read(buf), readTake(buf)));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: this sound is yours, open the recorder. */
+    public record OpenRecorder(Identifier key) implements CustomPacketPayload {
+        public static final Type<OpenRecorder> ID = id("open_recorder");
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenRecorder> CODEC = StreamCodec.ofMember(
+                (p, buf) -> buf.writeIdentifier(p.key), buf -> new OpenRecorder(buf.readIdentifier()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: can I record this? A do-over also works for sounds that are recorded already. */
+    public record RequestRecord(Identifier key, boolean doOver) implements CustomPacketPayload {
+        public static final Type<RequestRecord> ID = id("request_record");
+        public static final StreamCodec<RegistryFriendlyByteBuf, RequestRecord> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); buf.writeBoolean(p.doOver); },
+                buf -> new RequestRecord(buf.readIdentifier(), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: here is my recording. */
+    public record SubmitTake(Identifier key, float score, Take take) implements CustomPacketPayload {
+        public static final Type<SubmitTake> ID = id("submit_take");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SubmitTake> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); buf.writeFloat(p.score); writeTake(buf, p.take); },
+                buf -> new SubmitTake(buf.readIdentifier(), buf.readFloat(), readTake(buf)));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: I closed the recorder without finishing. */
+    public record CancelRecord(Identifier key) implements CustomPacketPayload {
+        public static final Type<CancelRecord> ID = id("cancel_record");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CancelRecord> CODEC = StreamCodec.ofMember(
+                (p, buf) -> buf.writeIdentifier(p.key), buf -> new CancelRecord(buf.readIdentifier()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: change an option. Only works for the host and operators, like the two after it. */
+    public record SetOption(RecordOption option, int value) implements CustomPacketPayload {
+        public static final Type<SetOption> ID = id("set_option");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetOption> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeEnum(p.option); buf.writeVarInt(p.value); },
+                buf -> new SetOption(buf.readEnum(RecordOption.class), buf.readVarInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: which worlds have recordings of Sound Mimic? */
+    public record FindImports() implements CustomPacketPayload {
+        public static final Type<FindImports> ID = id("find_imports");
+        public static final StreamCodec<RegistryFriendlyByteBuf, FindImports> CODEC = StreamCodec.unit(new FindImports());
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: bring the recordings of this world over. */
+    public record RunImport(String world, boolean clean) implements CustomPacketPayload {
+        public static final Type<RunImport> ID = id("run_import");
+        public static final StreamCodec<RegistryFriendlyByteBuf, RunImport> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeUtf(p.world); buf.writeBoolean(p.clean); },
+                buf -> new RunImport(buf.readUtf(), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /**
+     * A world with old recordings.
+     * @param files how many recordings there are
+     * @param sounds how many sounds they would fill that nobody has recorded here yet
+     */
+    public record Source(String world, boolean current, int files, int sounds) {}
+
+    /** Server -> client: the answer to FindImports. */
+    public record Imports(List<Source> sources) implements CustomPacketPayload {
+        public static final Type<Imports> ID = id("imports");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Imports> CODEC = StreamCodec.ofMember(
+                (p, buf) -> {
+                    buf.writeVarInt(p.sources.size());
+                    for (Source s : p.sources) { buf.writeUtf(s.world); buf.writeBoolean(s.current); buf.writeVarInt(s.files); buf.writeVarInt(s.sounds); }
+                },
+                buf -> {
+                    List<Source> sources = new ArrayList<>();
+                    for (int i = buf.readVarInt(); i > 0; i--) sources.add(new Source(buf.readUtf(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt()));
+                    return new Imports(sources);
+                });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: how the import went. Broken are the names of files that didn't work. */
+    public record ImportDone(int sounds, int kept, List<String> broken) implements CustomPacketPayload {
+        public static final Type<ImportDone> ID = id("import_done");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ImportDone> CODEC = StreamCodec.ofMember(
+                (p, buf) -> {
+                    buf.writeVarInt(p.sounds);
+                    buf.writeVarInt(p.kept);
+                    buf.writeVarInt(p.broken.size());
+                    p.broken.forEach(buf::writeUtf);
+                },
+                buf -> {
+                    int sounds = buf.readVarInt(), kept = buf.readVarInt();
+                    List<String> broken = new ArrayList<>();
+                    for (int i = buf.readVarInt(); i > 0; i--) broken.add(buf.readUtf());
+                    return new ImportDone(sounds, kept, broken);
+                });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+}

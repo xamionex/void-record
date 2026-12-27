@@ -1,0 +1,137 @@
+package com.voidrecord.client;
+
+import com.mojang.blaze3d.audio.SoundBuffer;
+import com.voidrecord.VoidRecord;
+import com.voidrecord.audio.Pcm;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.AudioStream;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
+import net.minecraft.util.valueproviders.ConstantFloat;
+import org.lwjgl.BufferUtils;
+
+import javax.sound.sampled.AudioFormat;
+import java.nio.ByteBuffer;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+/** Gives samples to the sound engine of the game, which treats them like files. */
+public final class Playback {
+    private record Samples(int rate, short[] data) {}
+
+    private static final Map<Identifier, Supplier<Samples>> FILES = new ConcurrentHashMap<>();
+    private static int next;
+
+    private Playback() {}
+
+    private static synchronized Identifier newFile(String kind) {
+        return Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "sounds/" + kind + "/" + next++ + ".ogg");
+    }
+
+    static Identifier add(com.voidrecord.audio.Take take) {
+        Identifier file = newFile("take");
+        FILES.put(file, () -> new Samples(take.rate(), take.decode()));
+        return file;
+    }
+
+    static void remove(Identifier file) {
+        if (file != null) FILES.remove(file);
+    }
+
+    /** Nothing at all if it was replaced just now. */
+    private static Samples load(Identifier file) {
+        Supplier<Samples> samples = FILES.get(file);
+        return samples == null ? new Samples(8000, new short[1]) : samples.get();
+    }
+
+    private static AudioFormat format(Samples samples) { return new AudioFormat(samples.rate, 16, 1, true, false); }
+
+    private static ByteBuffer bytes(short[] data, int from, int to) {
+        ByteBuffer out = BufferUtils.createByteBuffer((to - from) * 2);
+        out.asShortBuffer().put(data, from, to - from);
+        return out;
+    }
+
+    public static SoundBuffer buffer(Identifier file) {
+        Samples samples = load(file);
+        return new SoundBuffer(bytes(samples.data, 0, samples.data.length), format(samples));
+    }
+
+    public static AudioStream stream(Identifier file, boolean looping) {
+        Samples samples = load(file);
+        return new AudioStream() {
+            private int at;
+
+            @Override public AudioFormat getFormat() { return format(samples); }
+
+            @Override
+            public ByteBuffer read(int expectedSize) {
+                if (at >= samples.data.length) {
+                    if (!looping) return null;
+                    at = 0;
+                }
+                int from = at;
+                at = Math.min(samples.data.length, from + Math.max(1, expectedSize / 2));
+                return bytes(samples.data, from, at);
+            }
+
+            @Override public void close() {}
+        };
+    }
+
+    // ---------------------------------------------------------------- listening to something in a menu
+
+    private static Preview playing;
+
+    /** Doesn't come from anywhere in the world, and only the main volume counts for it. */
+    static final class Preview extends SimpleSoundInstance {
+        private final Pcm pcm;
+        private final Identifier file;
+        private final long start = Util.getMillis();
+
+        Preview(Pcm pcm) {
+            super(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "preview"), SoundSource.MASTER, 1, 1, SoundInstance.createUnseededRandom(),
+                    false, 0, Attenuation.NONE, 0, 0, 0, true);
+            this.pcm = pcm;
+            this.file = newFile("preview");
+        }
+
+        @Override
+        public boolean resolveAndSelectSound(SoundManager manager) {
+            String path = file.getPath();
+            Identifier location = file.withPath(path.substring("sounds/".length(), path.length() - ".ogg".length()));
+            sound = new Sound(location, ConstantFloat.of(1), ConstantFloat.of(1), 1, Sound.Type.FILE, false, false, 16);
+            soundEvent = new WeighedSoundEvents(null);
+            return true;
+        }
+    }
+
+    static void play(Pcm pcm) {
+        stop();
+        playing = new Preview(pcm);
+        short[] data = pcm.toShorts();
+        FILES.put(playing.file, () -> new Samples(pcm.rate(), data));
+        Minecraft.getInstance().getSoundManager().play(playing);
+    }
+
+    static void stop() {
+        if (playing == null) return;
+        Minecraft.getInstance().getSoundManager().stop(playing);
+        FILES.remove(playing.file);
+        playing = null;
+    }
+
+    /** How many seconds of this sound have played, or -1 if it isn't playing. */
+    static float position(Pcm pcm) {
+        if (playing == null || playing.pcm != pcm) return -1;
+        float seconds = (Util.getMillis() - playing.start) / 1000f;
+        return seconds < pcm.seconds() ? seconds : -1;
+    }
+}

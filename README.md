@@ -1,0 +1,63 @@
+# Void Record
+
+A Minecraft mod (Fabric, **Minecraft 26.4.1**) where the world starts out silent and you and your friends make all of its sounds with your microphones.
+
+It's the counterpart of [Void Draw](https://github.com/xamionex/void-draw), where you paint the world, and both work together.
+
+![Recording the sound of a pig, with the original on the left and the imitation on the right](screenshots/recorder.png)
+
+The first time you hear something that nobody has recorded yet, the recorder opens. Listen to the original, press **Record** and make the sound yourself. Buzzing, silence and clicks before and after it are cut off, and noise is taken out. Once it's close enough to the original, press **Complete**, and that's how it sounds for everyone, **forever**. While you record something, nobody else can record the same sound.
+
+![Recording a cow](screenshots/recording.png)
+
+Many sounds have several variants. **Variant** switches between them, and you can match any of them. You can also change the pitch of your recording, reverse it, or give it an echo. **Later** closes the recorder and leaves the sound for another time.
+
+The score compares how the loudness and the tones change over time, and how long both sounds are. It can't tell whether something is a good imitation the way a person can, so if it's too strict for you, lower **Required Match**. At 0% there's no score, and everything counts.
+
+## Do-over Sounds
+
+![The list of all recorded sounds](screenshots/do-over.png)
+
+Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game.
+
+## Options
+
+![The options](screenshots/options.png)
+
+They're next to the list of sounds, and in [Mod Menu](https://modrinth.com/mod/modmenu).
+
+These are only for you:
+
+- **Microphone**, **Test Microphone** and **Microphone Boost**.
+- **Clean-up**: what is taken out of your recordings.
+- **Mute Voice Chat While Recording** (on): others can't hear your attempts in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat). You're never muted there, so it can't stay muted by accident.
+- **Quiet Game While Recording** (on): your microphone can't pick up the game from your speakers.
+- **Countdown** (off): counts down from 3 before it starts to record.
+
+These are for everyone in the world. Only the host and operators can change them, here or with `/voidrecord option`:
+
+- **Required Match** (40%): how close a recording has to be to the original.
+- **Record** (Sounds Near You): which sounds open the recorder. The others are **Sounds You Can See** and **Only Your Own Actions**.
+- **Near Means** (16 blocks): how far away those sounds can be.
+- **Break Between Sounds** (5 seconds): how long the recorder stays closed after each sound. New sounds stay silent during that time, and ask the next time you hear them.
+- **Invulnerable While Recording** (on): players can't be hurt while they have the recorder open.
+- **Silence Unrecorded Sounds** (on): turn it off to hear the normal sounds until someone records them.
+- **Music, Discs and Menus** (off): whether those have to be recorded too.
+
+## Recordings of Sound Mimic
+
+The host can bring over recordings that were made with Sound Mimic: open **Do-over Sounds**, click **Import Recordings** and choose the world they're from. They're cleaned up too, unless you turn that off. Sounds that are recorded already stay as they are, and the old files are only read. On a server, put them in the folder of its world first.
+
+Remove Sound Mimic afterwards, because both mods would replace the same sounds.
+
+## How to install
+
+1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
+2. Put these two jars in your `.minecraft/mods` folder:
+   - **`void-record-1.0.1+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
+3. Start Minecraft with the **Fabric 26.4.1** profile.
+
+To play together, the server or host and everyone who wants to hear the recordings need the mod. Players without it can still join, and hear the normal sounds.
+
+Recordings are saved in the folder `voidrecord` of the world, as normal WAV files.
