@@ -62,11 +62,12 @@ public class OptionsScreen extends OptionsSubScreen {
         addSwitch("quiet_game", PersonalOptions.quietGame, true, v -> PersonalOptions.quietGame = v);
         addSwitch("countdown", PersonalOptions.countdown, true, v -> PersonalOptions.countdown = v);
 
-        boolean active = ClientOptions.isActive(), editable = ClientOptions.editable();
-        list.addHeader(text(editable ? "everyone" : active ? "host_only" : "no_world"));
+        boolean active = ClientOptions.isActive(), canChange = ClientOptions.editable();
+        list.addHeader(text(canChange ? "everyone" : active ? "host_only" : "no_world"));
         if (!active) return;
         for (RecordOption o : RecordOption.values()) {
             String id = o.id();
+            boolean editable = canChange && ClientOptions.isKnown(o);
             if (o == RecordOption.ASK_WHEN) {
                 CycleButton<Integer> button = CycleButton.<Integer>builder(v -> text(id + "." + v), ClientOptions.get(o)).withValues(List.of(0, 1, 2))
                         .create(0, 0, 310, 20, text(id), (b, v) -> ClientOptions.change(o, v));

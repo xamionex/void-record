@@ -1,6 +1,7 @@
 package com.voidrecord;
 
 import com.voidrecord.audio.Take;
+import com.voidrecord.audio.Tuning;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -27,9 +28,14 @@ public final class RecordServer {
     private final MinecraftServer server;
     private final Storage storage;
     private final Map<Identifier, Take> takes = new LinkedHashMap<>();
+    /** The newest ones are last, which players use to sort them. */
     private final Map<Identifier, Voice> voices = new LinkedHashMap<>();
+    private final Map<Identifier, Tuning> tunings = new LinkedHashMap<>();
     /** What every player has the recorder open for. Nobody else can record that at the same time. */
     private final Map<UUID, Identifier> active = new HashMap<>();
+    private final Contest contest = new Contest();
+    /** Players who have the screen open right now. Active ones can still be waiting for another screen to close. */
+    private final Set<UUID> busy = new HashSet<>();
     /** Recordings that players still have to get. */
     private final Map<UUID, Deque<Identifier>> unsent = new HashMap<>();
     private final int[] options;
@@ -40,6 +46,8 @@ public final class RecordServer {
         this.storage = new Storage(worldFolder());
         this.options = storage.loadOptions();
         storage.load(takes, voices);
+        tunings.putAll(storage.loadTunings());
+        tunings.keySet().retainAll(takes.keySet());
     }
 
     private Path worldFolder() { return server.getWorldPath(LevelResource.ROOT); }
@@ -73,19 +81,37 @@ public final class RecordServer {
         if (hasMod(player)) ServerPlayNetworking.send(player, payload);
     }
 
+    /** A player opened or closed the recorder. */
+    public void onBusy(ServerPlayer player, boolean isBusy) { setBusy(player.getUUID(), isBusy); }
+
+    private void setBusy(UUID id, boolean isBusy) {
+        if (isBusy ? !busy.add(id) : !busy.remove(id)) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendBusy(p, id, isBusy);
+    }
+
+    /** Older versions of the mod don't know this message. */
+    private static void sendBusy(ServerPlayer to, UUID id, boolean isBusy) {
+        if (ServerPlayNetworking.canSend(to, Payloads.PlayerBusy.ID)) ServerPlayNetworking.send(to, new Payloads.PlayerBusy(id, isBusy));
+    }
+
     public void onJoin(ServerPlayer player) {
         if (!hasMod(player)) return;
+        for (UUID id : busy) sendBusy(player, id, true);
         send(player, new Payloads.Known(new LinkedHashMap<>(voices)));
+        if (!tunings.isEmpty()) sendTunings(player, new LinkedHashMap<>(tunings));
         sendOptions(player);
         unsent.put(player.getUUID(), new ArrayDeque<>(takes.keySet()));
     }
 
     public void onLeave(ServerPlayer player) {
+        setBusy(player.getUUID(), false);
         active.remove(player.getUUID());
+        contest.leave(player.getUUID());
         unsent.remove(player.getUUID());
     }
 
     public void tick() {
+        contest.finished(server.getTickCount()).forEach(this::decide);
         if (unsent.isEmpty()) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Deque<Identifier> queue = unsent.get(player.getUUID());
@@ -110,18 +136,61 @@ public final class RecordServer {
         return SoundKeys.isValid(key) && (is(RecordOption.INCLUDE_MUSIC_AND_MENUS) || !SoundKeys.isMusicOrMenu(key) || takes.containsKey(key));
     }
 
+    /** From the list of sounds, or from versions of the mod that don't say how far away it was. */
     public void onRequest(ServerPlayer player, Identifier key, boolean doOver) {
-        UUID id = player.getUUID();
-        if (!hasMod(player) || !canRecord(key) || !doOver && takes.containsKey(key)) return;
+        if (!doOver) {
+            onHeard(player, key, Float.MAX_VALUE, true);
+            return;
+        }
+        if (hasMod(player) && canRecord(key) && !tellIfTaken(player, key)) open(player, key);
+    }
+
+    /** Someone heard a sound that nobody has recorded yet. */
+    public void onHeard(ServerPlayer player, Identifier key, float distance, boolean ready) {
+        if (!hasMod(player) || !canRecord(key) || takes.containsKey(key) || ready && tellIfTaken(player, key)) return;
+        UUID id = player.getUUID(), keptFor = contest.keptFor(key, server.getTickCount());
+        if (keptFor != null && !keptFor.equals(id)) return;
+        boolean alone = server.getPlayerList().getPlayers().stream().filter(RecordServer::hasMod).count() == 1;
+        if (keptFor == null && !alone) contest.add(key, new Contest.Listener(id, distance >= 0 ? distance : Float.MAX_VALUE, ready), server.getTickCount());
+        else if (ready) open(player, key);
+    }
+
+    /** The closest one who isn't recording something else gets it. */
+    private void decide(Identifier key, List<Contest.Listener> listeners) {
+        if (takes.containsKey(key) || active.containsValue(key)) return;
+        for (Contest.Listener l : listeners) {
+            ServerPlayer player = server.getPlayerList().getPlayer(l.player());
+            if (player == null || active.containsKey(l.player())) continue;
+            if (!l.ready()) {
+                contest.keep(key, l.player(), server.getTickCount());
+                return;
+            }
+            open(player, key);
+            for (Contest.Listener other : listeners) {
+                ServerPlayer p = server.getPlayerList().getPlayer(other.player());
+                if (p != null && other.ready()) tellIfTaken(p, key);
+            }
+            return;
+        }
+    }
+
+    /** @return whether someone else is recording this right now */
+    private boolean tellIfTaken(ServerPlayer player, Identifier key) {
         for (var e : active.entrySet()) {
-            if (!e.getValue().equals(key) || e.getKey().equals(id)) continue;
+            if (!e.getValue().equals(key) || e.getKey().equals(player.getUUID())) continue;
             ServerPlayer other = server.getPlayerList().getPlayer(e.getKey());
             String who = other != null ? other.getName().getString() : "Someone";
             player.sendOverlayMessage(Component.literal(who + " is recording " + SoundKeys.displayName(key) + " right now!").withStyle(ChatFormatting.GRAY));
-            return;
+            return true;
         }
+        return false;
+    }
+
+    private void open(ServerPlayer player, Identifier key) {
+        UUID id = player.getUUID();
         // only one recorder at a time
         if (active.containsKey(id) && !key.equals(active.get(id))) return;
+        contest.release(key);
         active.put(id, key);
         send(player, new Payloads.OpenRecorder(key));
     }
@@ -139,6 +208,9 @@ public final class RecordServer {
     }
 
     private void put(Identifier key, Voice voice, Take take) {
+        // so that it's the last one again
+        takes.remove(key);
+        voices.remove(key);
         takes.put(key, take);
         voices.put(key, voice);
         storage.save(key, voice, take);
@@ -147,6 +219,25 @@ public final class RecordServer {
             if (queue != null) queue.remove(key);
             send(p, new Payloads.SyncTake(key, voice, take));
         }
+        setTuning(key, Tuning.NONE);
+    }
+
+    /** Anyone can do this, just like recording it again. */
+    public void onTune(Identifier key, Tuning tuning) {
+        if (takes.containsKey(key)) setTuning(key, tuning);
+    }
+
+    private void setTuning(Identifier key, Tuning tuning) {
+        if (tuning.equals(tunings.getOrDefault(key, Tuning.NONE))) return;
+        if (tuning.equals(Tuning.NONE)) tunings.remove(key);
+        else tunings.put(key, tuning);
+        storage.saveTunings(tunings);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendTunings(p, Map.of(key, tuning));
+    }
+
+    /** Older versions of the mod don't know this message. */
+    private static void sendTunings(ServerPlayer to, Map<Identifier, Tuning> tunings) {
+        if (ServerPlayNetworking.canSend(to, Payloads.Tunings.ID)) ServerPlayNetworking.send(to, new Payloads.Tunings(tunings));
     }
 
     public void onCancel(ServerPlayer player, Identifier key) { active.remove(player.getUUID(), key); }

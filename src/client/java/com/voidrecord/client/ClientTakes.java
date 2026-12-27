@@ -2,6 +2,7 @@ package com.voidrecord.client;
 
 import com.voidrecord.Voice;
 import com.voidrecord.audio.Take;
+import com.voidrecord.audio.Tuning;
 import com.voidrecord.client.mixin.SoundManagerAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -15,8 +16,13 @@ public final class ClientTakes {
     /** Everything that's recorded, even if the recording itself hasn't arrived yet. */
     private static final Map<Identifier, Voice> VOICES = new ConcurrentHashMap<>();
     private static final Map<Identifier, Take> TAKES = new ConcurrentHashMap<>();
+    private static final Map<Identifier, Tuning> TUNINGS = new ConcurrentHashMap<>();
     /** What the sound engine calls them. A new recording gets a new name, or it would keep playing the old one. */
     private static final Map<Identifier, Identifier> FILES = new ConcurrentHashMap<>();
+
+    /** Higher numbers were recorded later. */
+    private static final Map<Identifier, Integer> AGES = new ConcurrentHashMap<>();
+    private static int newest;
 
     private ClientTakes() {}
 
@@ -29,13 +35,35 @@ public final class ClientTakes {
     /** What to play instead of the normal sound, or null. */
     public static Identifier fileFor(SoundInstance instance) { return FILES.get(instance.getIdentifier()); }
 
-    static void know(Map<Identifier, Voice> voices) { VOICES.putAll(voices); }
+    static int age(Identifier key) { return AGES.getOrDefault(key, 0); }
+
+    /** @param voices with the newest last */
+    static void know(Map<Identifier, Voice> voices) {
+        VOICES.putAll(voices);
+        for (Identifier key : voices.keySet()) AGES.put(key, ++newest);
+    }
 
     static void accept(Identifier key, Voice voice, Take take) {
         if (!take.isValid()) return;
-        VOICES.put(key, voice);
-        TAKES.put(key, take);
-        Playback.remove(FILES.put(key, Playback.add(take)));
+        // after joining, the recordings of the sounds that are known already arrive one by one
+        boolean known = voice.equals(VOICES.put(key, voice)), arrived = TAKES.put(key, take) != null;
+        if (!known || arrived) {
+            AGES.put(key, ++newest);
+            TUNINGS.remove(key);
+        }
+        update(key);
+    }
+
+    static Tuning tuning(Identifier key) { return TUNINGS.getOrDefault(key, Tuning.NONE); }
+
+    static void tune(Identifier key, Tuning tuning) {
+        if (tuning.equals(tuning(key))) return;
+        TUNINGS.put(key, tuning);
+        if (TAKES.containsKey(key)) update(key);
+    }
+
+    private static void update(Identifier key) {
+        Playback.remove(FILES.put(key, Playback.add(TAKES.get(key), tuning(key))));
         ((RestartsSounds) ((SoundManagerAccessor) Minecraft.getInstance().getSoundManager()).getSoundEngine()).voidrecord$restart(key);
     }
 
@@ -44,5 +72,8 @@ public final class ClientTakes {
         FILES.clear();
         TAKES.clear();
         VOICES.clear();
+        AGES.clear();
+        TUNINGS.clear();
+        newest = 0;
     }
 }

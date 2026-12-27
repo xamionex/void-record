@@ -8,7 +8,6 @@ import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -48,7 +47,7 @@ public class RecordScreen extends Screen {
     private boolean narrow;
     private int half, leftX, rightX, waveY, waveH;
     private Button playButton, variantButton, playTakeButton, recordButton, completeButton, reverseButton, echoButton;
-    private PitchSlider pitchSlider;
+    private EffectSlider pitchSlider, volumeSlider;
     private float[] originalWave, takeWave;
 
     RecordScreen(Identifier key, boolean fromList) {
@@ -79,7 +78,7 @@ public class RecordScreen extends Screen {
         leftX = width / 2 - 8 - half;
         rightX = width / 2 + 8;
         waveY = 74;
-        waveH = Math.clamp(height - waveY - 104, 30, 130);
+        waveH = Math.clamp(height - waveY - 124, 30, 130);
         originalWave = null;
         takeWave = null;
         int row = waveY + waveH + 6;
@@ -89,14 +88,11 @@ public class RecordScreen extends Screen {
         playTakeButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playTake()).bounds(0, row, 60, 20).build());
         recordButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleRecording()).bounds(0, row, 60, 20).build());
         completeButton = addRenderableWidget(Button.builder(Component.literal("Complete").withStyle(ChatFormatting.GREEN), b -> complete()).bounds(0, row, 70, 20).build());
-        int effectW = Math.min(half, 236);
-        int x = rightX + (half - effectW) / 2, y = row + 26, w = (effectW - 8) / 3;
-        int pitchW = narrow ? effectW - 8 - 84 : w, reverseW = narrow ? 50 : w, echoW = narrow ? 34 : w;
-        pitchSlider = addRenderableWidget(new PitchSlider(x, y, pitchW));
-        reverseButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(new Effects(effects.pitch(), !effects.reverse(), effects.echo())))
-                .bounds(x + pitchW + 4, y, reverseW, 16).build());
-        echoButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(new Effects(effects.pitch(), effects.reverse(), !effects.echo())))
-                .bounds(x + pitchW + reverseW + 8, y, echoW, 16).build());
+        int w = (Math.min(half, 236) - 4) / 2, x = rightX + (half - 2 * w - 4) / 2, y = row + 26;
+        pitchSlider = addRenderableWidget(EffectSlider.pitch(x, y, w, effects.pitch(), v -> setEffects(effects.withPitch(v))));
+        volumeSlider = addRenderableWidget(EffectSlider.volume(x + w + 4, y, w, effects.volume(), "100% is as loud as the original. It doesn't change your score.", v -> setEffects(effects.withVolume(v))));
+        reverseButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(effects.withReverse(!effects.reverse()))).bounds(x, y + 20, w, 16).build());
+        echoButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(effects.withEcho(!effects.echo()))).bounds(x + w + 4, y + 20, w, 16).build());
         addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(width / 2 - 50, height - 26, 100, 20).build());
         refresh();
     }
@@ -126,34 +122,16 @@ public class RecordScreen extends Screen {
         playTakeButton.setWidth(done && narrow ? 38 : 60);
         completeButton.setWidth(narrow ? 56 : 70);
         completeButton.setVisible(done);
-        pitchSlider.active = reverseButton.active = echoButton.active = !busy && raw != null;
+        pitchSlider.active = volumeSlider.active = reverseButton.active = echoButton.active = !busy && raw != null;
         reverseButton.setMessage(switchLabel("Reverse", effects.reverse()));
         echoButton.setMessage(switchLabel("Echo", effects.echo()));
         arrange(leftX, half, playButton, variantButton);
         arrange(rightX, half, playTakeButton, recordButton, completeButton);
     }
 
-    private Component switchLabel(String name, boolean on) {
-        Component label = Component.literal(narrow ? name : name + (on ? ": ON" : ": OFF"));
+    private static Component switchLabel(String name, boolean on) {
+        Component label = Component.literal(name + (on ? ": ON" : ": OFF"));
         return on ? label.copy().withStyle(ChatFormatting.GREEN) : label;
-    }
-
-    private class PitchSlider extends AbstractSliderButton {
-        PitchSlider(int x, int y, int width) {
-            super(x, y, width, 16, Component.empty(), (effects.pitch() + Effects.MAX_PITCH) / (2.0 * Effects.MAX_PITCH));
-            setTooltip(Tooltip.create(Component.literal("Higher is also shorter, and lower is longer.")));
-            updateMessage();
-        }
-
-        private int semitones() { return (int) Math.round(value * 2 * Effects.MAX_PITCH) - Effects.MAX_PITCH; }
-
-        @Override
-        protected void updateMessage() { setMessage(Component.literal("Pitch: " + (semitones() > 0 ? "+" : "") + semitones())); }
-
-        @Override
-        protected void applyValue() {
-            if (semitones() != effects.pitch()) setEffects(new Effects(semitones(), effects.reverse(), effects.echo()));
-        }
     }
 
     // ------------------------------------------------------------------ sounds
@@ -211,7 +189,7 @@ public class RecordScreen extends Screen {
         if (micFailed) return;
         raw = heard;
         effects = Effects.NONE;
-        if (pitchSlider != null) rebuildWidgets(); // puts the slider back to the middle
+        if (pitchSlider != null) rebuildWidgets(); // puts the sliders back
         calculate();
     }
 
@@ -251,7 +229,7 @@ public class RecordScreen extends Screen {
         // about as loud as the original, but very quiet ones would only be noise
         float level = originals.isEmpty() ? 0.12f : Math.clamp(Cleaner.level(originals.get(variant)), 0.05f, 0.25f);
         // the same number that's on the screen decides
-        return new Result(Cleaner.normalize(changed, level), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
+        return new Result(Cleaner.normalize(changed, level * effects.volume() / 100), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
     }
 
     // ------------------------------------------------------------------ closing
@@ -326,9 +304,10 @@ public class RecordScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor ctx) {
         super.extractRenderState(ctx);
         Shapes shapes = Shapes.start(ctx);
+        int more = fromList ? 0 : Hearing.queued();
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW)), width / 2, 8, 0xFFFFFFFF);
-        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
-        shapes.fill(width / 2, 34, width / 2 + 1, waveY + waveH + 48, 0x60FFFFFF);
+        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever." + (more > 0 ? " " + more + " more to go." : "")).withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
+        shapes.fill(width / 2, 34, width / 2 + 1, waveY + waveH + 68, 0x60FFFFFF);
         ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
         for (int x : new int[]{leftX, rightX}) {

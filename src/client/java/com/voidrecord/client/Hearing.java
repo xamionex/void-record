@@ -5,10 +5,12 @@ import com.voidrecord.SoundKeys;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
@@ -17,6 +19,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -38,8 +41,10 @@ public final class Hearing {
 
     private static final Set<Identifier> HEARD = new LinkedHashSet<>();
     private static final Map<Identifier, Long> snoozedUntil = new HashMap<>();
-    /** Sounds from while a screen was open, like the one of a chest. They get their turn once it's closed. */
-    private static final Set<Identifier> MISSED = new LinkedHashSet<>();
+    /** Sounds from while a screen was open, like the one of a chest. They get their turn once it's closed. With how far away they were. */
+    private static final Map<Identifier, Float> MISSED = new LinkedHashMap<>();
+    /** The other sounds of the mob that was heard, see VOICE_ALL_MOB_NOISES. */
+    private static final Set<Identifier> QUEUE = new LinkedHashSet<>();
     private static long quietUntil, askedUntil;
     /** A recorder that has to wait until no other screen is open. */
     private static RecordScreen waiting;
@@ -53,6 +58,9 @@ public final class Hearing {
     private Hearing() {}
 
     static Set<Identifier> heard() { return HEARD; }
+
+    /** How many sounds come after this one. */
+    static int queued() { return (int) QUEUE.stream().filter(key -> !ClientTakes.isRecorded(key)).count(); }
 
     /** The game is about to play this. @return whether it has to stay silent */
     public static boolean onPlay(SoundInstance instance) {
@@ -83,10 +91,13 @@ public final class Hearing {
         if (!client.isSameThread() || player == null || ClientTakes.isRecorded(key) || !isAudible(client, instance)) return;
         HEARD.add(key);
         if (!player.isAlive() || player.isSpectator() || isSnoozed(key) || !matches(client, instance)) return;
+        float distance = isEverywhere(instance) ? 0 : (float) player.getEyePosition().distanceTo(position(instance));
         if (isBusy(client)) {
-            MISSED.add(key);
-            if (MISSED.size() > MAX_MISSED) MISSED.remove(MISSED.iterator().next());
-        } else if (Util.getMillis() >= quietUntil) ask(key, false);
+            // whoever opens a chest is usually the closest one to it, so the server has to know about them before it's closed
+            boolean soon = waiting == null && client.gui.screen() instanceof AbstractContainerScreen;
+            if (MISSED.put(key, distance) == null && soon && ClientPlayNetworking.canSend(Payloads.Heard.ID)) ClientPlayNetworking.send(new Payloads.Heard(key, distance, false));
+            if (MISSED.size() > MAX_MISSED) MISSED.remove(MISSED.keySet().iterator().next());
+        } else if (Util.getMillis() >= quietUntil) ask(key, distance);
     }
 
     private static Vec3 position(SoundInstance instance) { return new Vec3(instance.getX(), instance.getY(), instance.getZ()); }
@@ -140,12 +151,17 @@ public final class Hearing {
         return (instance.getSource() == SoundSource.PLAYERS || instance.getIdentifier().getPath().startsWith("block.")) && player.position().distanceTo(at) < 1.6;
     }
 
-    private static void ask(Identifier key, boolean doOver) {
-        if (!ClientPlayNetworking.canSend(Payloads.RequestRecord.ID)) return;
+    private static void ask(Identifier key, float distance) {
+        send(key, ClientPlayNetworking.canSend(Payloads.Heard.ID) ? new Payloads.Heard(key, distance, true) : new Payloads.RequestRecord(key, false));
+    }
+
+    private static void send(Identifier key, CustomPacketPayload request) {
+        if (!ClientPlayNetworking.canSend(request.type())) return;
         MISSED.remove(key);
+        QUEUE.remove(key);
         askedUntil = Util.getMillis() + ANSWER_TIME;
         snoozedUntil.put(key, Util.getMillis() + ASK_AGAIN);
-        ClientPlayNetworking.send(new Payloads.RequestRecord(key, doOver));
+        ClientPlayNetworking.send(request);
     }
 
     /** From the list. */
@@ -154,7 +170,7 @@ public final class Hearing {
         waiting = null;
         chosen = key;
         Minecraft.getInstance().gui.setScreen(null);
-        ask(key, true);
+        send(key, new Payloads.RequestRecord(key, true));
     }
 
     /** The server lets us record this. */
@@ -162,6 +178,8 @@ public final class Hearing {
         askedUntil = 0;
         boolean fromList = key.equals(chosen);
         chosen = null;
+        if (!fromList && ClientOptions.is(RecordOption.VOICE_ALL_MOB_NOISES))
+            for (Identifier other : SoundKeys.ofSameMob(key)) if (!other.equals(key) && !ClientTakes.isRecorded(other) && !isSnoozed(other)) QUEUE.add(other);
         waiting = new RecordScreen(key, fromList);
         waited = fromList ? WAIT_TICKS : 0;
     }
@@ -175,7 +193,11 @@ public final class Hearing {
     static void onClosed(Identifier key, boolean finished) {
         long now = Util.getMillis();
         quietUntil = now + ClientOptions.get(RecordOption.BREAK_SECONDS) * 1000L;
-        if (!finished) snoozedUntil.put(key, now + SNOOZE);
+        if (finished) return;
+        snoozedUntil.put(key, now + SNOOZE);
+        // some mobs have dozens of sounds, so this skips all of them
+        for (Identifier other : QUEUE) snoozedUntil.put(other, now + SNOOZE);
+        QUEUE.clear();
     }
 
     static void tick(Minecraft client) {
@@ -204,16 +226,20 @@ public final class Hearing {
     }
 
     private static void askForMissed(Minecraft client, LocalPlayer player) {
-        if (MISSED.isEmpty() || isBusy(client) || !player.isAlive() || Util.getMillis() < quietUntil) return;
-        Identifier key = MISSED.iterator().next();
-        MISSED.remove(key);
-        if (!ClientTakes.isRecorded(key) && !isSnoozed(key)) ask(key, false);
+        if (QUEUE.isEmpty() && MISSED.isEmpty() || isBusy(client) || !player.isAlive() || Util.getMillis() < quietUntil) return;
+        boolean queued = !QUEUE.isEmpty();
+        Identifier key = (queued ? QUEUE : MISSED.keySet()).iterator().next();
+        QUEUE.remove(key);
+        Float distance = MISSED.remove(key);
+        // the rest of a mob belongs to the player who started with it
+        if (!ClientTakes.isRecorded(key) && !isSnoozed(key)) ask(key, queued ? 0 : distance);
     }
 
     /** Joining a world: forget everything from the one before. */
     static void reset() {
         HEARD.clear();
         MISSED.clear();
+        QUEUE.clear();
         askedUntil = 0;
         snoozedUntil.clear();
         waiting = null;

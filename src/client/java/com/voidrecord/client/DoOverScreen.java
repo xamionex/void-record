@@ -3,6 +3,7 @@ package com.voidrecord.client;
 import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.Voice;
+import com.voidrecord.audio.Tuning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -21,9 +22,11 @@ import java.util.*;
 /** All sounds of this world, for listening to them and recording them again. */
 public class DoOverScreen extends Screen {
     enum Filter { RECORDED, HEARD, ALL }
+    enum Sort { NAME, NEWEST }
 
     /** These stay the same after recording something. */
     private static Filter filter = Filter.RECORDED;
+    private static Sort sort = Sort.NAME;
     private static String search = "";
     private static double scrolled;
 
@@ -43,7 +46,7 @@ public class DoOverScreen extends Screen {
         list = layout.addToContents(new SoundList());
         LinearLayout footer = layout.addToFooter(LinearLayout.vertical().spacing(4));
         LinearLayout top = footer.addChild(LinearLayout.horizontal().spacing(4));
-        searchBox = top.addChild(new EditBox(font, 150, 20, Component.translatable("voidrecord.search")));
+        searchBox = top.addChild(new EditBox(font, 98, 20, Component.translatable("voidrecord.search")));
         searchBox.setHint(Component.translatable("voidrecord.search").withStyle(EditBox.SEARCH_HINT_STYLE));
         searchBox.setValue(search);
         searchBox.setResponder(text -> {
@@ -52,8 +55,14 @@ public class DoOverScreen extends Screen {
             list.setScrollAmount(0);
         });
         top.addChild(CycleButton.<Filter>builder(f -> Component.translatable("voidrecord.filter." + f.name().toLowerCase(Locale.ROOT)), filter)
-                .withValues(Filter.values()).displayOnlyValue().create(0, 0, 150, 20, Component.translatable("voidrecord.filter"), (b, value) -> {
+                .withValues(Filter.values()).displayOnlyValue().create(0, 0, 120, 20, Component.translatable("voidrecord.filter"), (b, value) -> {
                     filter = value;
+                    list.fill();
+                    list.setScrollAmount(0);
+                }));
+        top.addChild(CycleButton.<Sort>builder(s -> Component.translatable("voidrecord.sort." + s.name().toLowerCase(Locale.ROOT)), sort)
+                .withValues(Sort.values()).create(0, 0, 78, 20, Component.translatable("voidrecord.sort"), (b, value) -> {
+                    sort = value;
                     list.fill();
                     list.setScrollAmount(0);
                 }));
@@ -90,6 +99,14 @@ public class DoOverScreen extends Screen {
                     width / 2, layout.getHeaderHeight() + layout.getContentHeight() / 2 - 4, 0xFFAAAAAA);
     }
 
+    private static Comparator<Identifier> order() {
+        Comparator<Identifier> byName = Comparator.comparing(SoundKeys::displayName).thenComparing(Identifier::toString);
+        if (sort == Sort.NAME) return byName;
+        if (filter != Filter.HEARD) return Comparator.comparingInt(ClientTakes::age).reversed().thenComparing(byName);
+        List<Identifier> heard = List.copyOf(Hearing.heard());
+        return Comparator.<Identifier>comparingInt(heard::indexOf).reversed();
+    }
+
     private static List<Identifier> sounds() {
         Collection<Identifier> all = switch (filter) {
             case RECORDED -> ClientTakes.recorded();
@@ -102,8 +119,10 @@ public class DoOverScreen extends Screen {
             Voice voice = ClientTakes.voice(key);
             String text = (SoundKeys.displayName(key) + " " + key + " " + (voice == null ? "" : voice.player())).toLowerCase(Locale.ROOT);
             return Arrays.stream(words).allMatch(text::contains);
-        }).sorted(Comparator.comparing(SoundKeys::displayName).thenComparing(Identifier::toString)).toList();
+        }).sorted(order()).toList();
     }
+
+    private int rowWidth() { return Math.min(400, width - 30); }
 
     private class SoundList extends ContainerObjectSelectionList<SoundEntry> {
         SoundList() {
@@ -115,12 +134,12 @@ public class DoOverScreen extends Screen {
         void fill() { replaceEntries(sounds().stream().map(SoundEntry::new).toList()); }
 
         @Override
-        public int getRowWidth() { return Math.min(400, width - 30); }
+        public int getRowWidth() { return rowWidth(); }
     }
 
     private class SoundEntry extends ContainerObjectSelectionList.Entry<SoundEntry> {
         private final Component name, details;
-        private final Button play, doOver;
+        private final Button play, doOver, settings;
 
         SoundEntry(Identifier key) {
             Voice voice = ClientTakes.voice(key);
@@ -131,11 +150,22 @@ public class DoOverScreen extends Screen {
             play = Button.builder(Component.literal("Play"), b -> play(key)).size(50, 20).build();
             play.setTooltip(Tooltip.create(Component.literal(voice == null ? "Plays the normal sound." : "Plays the recording.")));
             doOver = Button.builder(Component.literal(voice == null ? "Record" : "Do-over"), b -> Hearing.choose(key)).size(60, 20).build();
+            // rows are narrow in small windows
+            boolean narrow = rowWidth() < 380;
+            settings = Button.builder(Component.translatable(narrow ? "voidrecord.sound_settings.short" : "voidrecord.sound_settings"), b -> minecraft.gui.setScreen(new SoundSettingsScreen(parent, key)))
+                    .size(narrow ? 50 : 84, 20).build();
+            settings.active = SoundSettingsScreen.isAvailable(key);
+            settings.setTooltip(Tooltip.create(Component.translatable(voice == null ? "voidrecord.sound_settings.unrecorded" : "voidrecord.sound_settings.description").append(tuned(key))));
+        }
+
+        private static String tuned(Identifier key) {
+            Tuning t = ClientTakes.tuning(key);
+            return t.equals(Tuning.NONE) ? "" : " Pitch: " + EffectSlider.signed(t.pitch()) + ", volume: " + t.volume() + "%.";
         }
 
         private static void play(Identifier key) {
             if (ClientTakes.take(key) != null) {
-                Playback.play(ClientTakes.take(key).toPcm());
+                Playback.play(ClientTakes.tuning(key).apply(ClientTakes.take(key).toPcm()));
                 return;
             }
             Screen screen = Minecraft.getInstance().gui.screen();
@@ -146,17 +176,21 @@ public class DoOverScreen extends Screen {
 
         @Override
         public void extractContent(GuiGraphicsExtractor ctx, boolean hovered) {
-            doOver.setPosition(getContentRight() - 60, getContentY() + 1);
-            play.setPosition(getContentRight() - 114, getContentY() + 1);
-            ctx.enableScissor(getContentX(), getContentY(), getContentRight() - 118, getContentBottom());
+            int right = getContentRight();
+            for (Button b : new Button[]{settings, doOver, play}) {
+                b.setPosition(right - b.getWidth(), getContentY() + 1);
+                right -= b.getWidth() + 4;
+            }
+            ctx.enableScissor(getContentX(), getContentY(), right, getContentBottom());
             ctx.text(font, name, getContentX() + 2, getContentY() + 2, 0xFFFFFFFF);
             ctx.text(font, details, getContentX() + 2, getContentY() + 12, 0xFF888888, false);
             ctx.disableScissor();
             play.extractRenderState(ctx);
             doOver.extractRenderState(ctx);
+            settings.extractRenderState(ctx);
         }
 
-        @Override public List<? extends GuiEventListener> children() { return List.of(play, doOver); }
-        @Override public List<? extends NarratableEntry> narratables() { return List.of(play, doOver); }
+        @Override public List<? extends GuiEventListener> children() { return List.of(play, doOver, settings); }
+        @Override public List<? extends NarratableEntry> narratables() { return List.of(play, doOver, settings); }
     }
 }

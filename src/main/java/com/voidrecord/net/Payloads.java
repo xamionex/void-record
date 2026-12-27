@@ -4,6 +4,7 @@ import com.voidrecord.RecordOption;
 import com.voidrecord.Voice;
 import com.voidrecord.VoidRecord;
 import com.voidrecord.audio.Take;
+import com.voidrecord.audio.Tuning;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public final class Payloads {
     private Payloads() {}
@@ -166,6 +168,61 @@ public final class Payloads {
                     for (int i = buf.readVarInt(); i > 0; i--) broken.add(buf.readUtf());
                     return new ImportDone(sounds, kept, broken);
                 });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: I opened or closed the recorder. */
+    public record Busy(boolean busy) implements CustomPacketPayload {
+        public static final Type<Busy> ID = id("busy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Busy> CODEC = StreamCodec.ofMember(
+                (p, buf) -> buf.writeBoolean(p.busy), buf -> new Busy(buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: another player did that. */
+    public record PlayerBusy(UUID player, boolean busy) implements CustomPacketPayload {
+        public static final Type<PlayerBusy> ID = id("player_busy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, PlayerBusy> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeUUID(p.player); buf.writeBoolean(p.busy); },
+                buf -> new PlayerBusy(buf.readUUID(), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: play this recording differently. */
+    public record SetTuning(Identifier key, Tuning tuning) implements CustomPacketPayload {
+        public static final Type<SetTuning> ID = id("set_tuning");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetTuning> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); p.tuning.write(buf); },
+                buf -> new SetTuning(buf.readIdentifier(), Tuning.read(buf)));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: how to play these recordings. All others are played as they are. */
+    public record Tunings(Map<Identifier, Tuning> tunings) implements CustomPacketPayload {
+        public static final Type<Tunings> ID = id("tunings");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Tunings> CODEC = StreamCodec.ofMember(
+                (p, buf) -> {
+                    buf.writeVarInt(p.tunings.size());
+                    p.tunings.forEach((key, tuning) -> { buf.writeIdentifier(key); tuning.write(buf); });
+                },
+                buf -> {
+                    Map<Identifier, Tuning> tunings = new LinkedHashMap<>();
+                    for (int i = buf.readVarInt(); i > 0; i--) tunings.put(buf.readIdentifier(), Tuning.read(buf));
+                    return new Tunings(tunings);
+                });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /**
+     * Client -> server: I heard this, and nobody has recorded it yet. The closest player gets to do that.
+     * @param distance how far away it was
+     * @param ready false if something like a chest is still open, then a request follows once it's closed
+     */
+    public record Heard(Identifier key, float distance, boolean ready) implements CustomPacketPayload {
+        public static final Type<Heard> ID = id("heard");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Heard> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); buf.writeFloat(p.distance); buf.writeBoolean(p.ready); },
+                buf -> new Heard(buf.readIdentifier(), buf.readFloat(), buf.readBoolean()));
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

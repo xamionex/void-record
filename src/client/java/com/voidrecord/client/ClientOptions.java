@@ -9,6 +9,7 @@ import net.minecraft.server.permissions.Permissions;
 /** The options that the host of this world chose. */
 public final class ClientOptions {
     private static int[] values = RecordOption.defaults();
+    private static int known;
     private static boolean editable, active;
 
     private ClientOptions() {}
@@ -17,6 +18,9 @@ public final class ClientOptions {
     public static boolean isActive() { return active; }
 
     public static int get(RecordOption option) { return values[option.ordinal()]; }
+
+    /** Servers with an older version don't know the newest options. */
+    static boolean isKnown(RecordOption option) { return option.ordinal() < known; }
 
     public static boolean is(RecordOption option) { return get(option) != 0; }
 
@@ -30,6 +34,7 @@ public final class ClientOptions {
         // a server with another version could have more or fewer of them
         for (RecordOption o : RecordOption.values())
             values[o.ordinal()] = o.ordinal() < options.values().length ? o.clamp(options.values()[o.ordinal()]) : o.byDefault;
+        known = options.values().length;
         editable = options.editable();
         active = true;
     }
@@ -43,6 +48,7 @@ public final class ClientOptions {
 
     static void reset() {
         values = RecordOption.defaults();
+        known = 0;
         editable = false;
         active = false;
     }

@@ -6,11 +6,11 @@ It's the counterpart of [Void Draw](https://github.com/xamionex/void-draw), wher
 
 ![Recording the sound of a pig, with the original on the left and the imitation on the right](screenshots/recorder.png)
 
-The first time you hear something that nobody has recorded yet, the recorder opens. Listen to the original, press **Record** and make the sound yourself. Buzzing, silence and clicks before and after it are cut off, and noise is taken out. Once it's close enough to the original, press **Complete**, and that's how it sounds for everyone, **forever**. While you record something, nobody else can record the same sound.
+The first time you hear something that nobody has recorded yet, the recorder opens. Listen to the original, press **Record** and make the sound yourself. Buzzing, silence and clicks before and after it are cut off, and noise is taken out. Once it's close enough to the original, press **Complete**, and that's how it sounds for everyone, **forever**. When several of you hear it, the one who is closest to it gets to record it. While you record something, nobody else can record the same sound, and the others see **\<Voicing>** above your name.
 
 ![Recording a cow](screenshots/recording.png)
 
-Many sounds have several variants. **Variant** switches between them, and you can match any of them. You can also change the pitch of your recording, reverse it, or give it an echo. **Later** closes the recorder and leaves the sound for another time.
+Many sounds have several variants. **Variant** switches between them, and you can match any of them. You can also change the pitch and volume of your recording, reverse it, or give it an echo. **Later** closes the recorder and leaves the sound for another time.
 
 The score compares how the loudness and the tones change over time, and how long both sounds are. It can't tell whether something is a good imitation the way a person can, so if it's too strict for you, lower **Required Match**. At 0% there's no score, and everything counts.
 
@@ -18,7 +18,7 @@ The score compares how the loudness and the tones change over time, and how long
 
 ![The list of all recorded sounds](screenshots/do-over.png)
 
-Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game.
+Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. **Sound Settings** changes the pitch and volume of a finished recording for everyone, as often as you like. Recording it again resets them. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game, and **Sort** puts the newest ones first.
 
 ## Options
 
@@ -43,6 +43,7 @@ These are for everyone in the world. Only the host and operators can change them
 - **Invulnerable While Recording** (on): players can't be hurt while they have the recorder open.
 - **Silence Unrecorded Sounds** (on): turn it off to hear the normal sounds until someone records them.
 - **Music, Discs and Menus** (off): whether those have to be recorded too.
+- **Voice All Mob Noises When Hearing It** (off): when a mob opens the recorder, all of its other noises follow, with the break in between. **Later** skips the rest of them for now.
 
 ## Recordings of Sound Mimic
 
@@ -54,7 +55,7 @@ Remove Sound Mimic afterwards, because both mods would replace the same sounds.
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.0.1+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.1.0+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
 3. Start Minecraft with the **Fabric 26.4.1** profile.
 

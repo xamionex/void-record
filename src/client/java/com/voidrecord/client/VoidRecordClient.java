@@ -19,8 +19,10 @@ public class VoidRecordClient implements ClientModInitializer {
     public void onInitializeClient() {
         PersonalOptions.load();
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Options.ID, (p, ctx) -> ClientOptions.accept(p));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.PlayerBusy.ID, (p, ctx) -> BusyPlayers.accept(p));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Known.ID, (p, ctx) -> ClientTakes.know(p.voices()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.SyncTake.ID, (p, ctx) -> ClientTakes.accept(p.key(), p.voice(), p.take()));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.Tunings.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.OpenRecorder.ID, (p, ctx) -> Hearing.onOpen(p.key()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Imports.ID, (p, ctx) -> {
             if (ctx.client().gui.screen() instanceof ImportScreen screen) screen.accept(p.sources());
@@ -34,8 +36,10 @@ public class VoidRecordClient implements ClientModInitializer {
             ClientOptions.reset();
             ClientTakes.clear();
             Hearing.reset();
+            BusyPlayers.clear();
         });
         ClientTickEvents.END_CLIENT_TICK.register(Hearing::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(BusyPlayers::tick);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && ClientOptions.isActive()) addButton(client, pause);
         });

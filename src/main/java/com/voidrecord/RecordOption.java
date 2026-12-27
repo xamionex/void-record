@@ -10,7 +10,9 @@ public enum RecordOption {
     BREAK_SECONDS(5, 0, 120, 5),
     INVULNERABLE_WHILE_RECORDING(1),
     SILENCE_UNRECORDED(1),
-    INCLUDE_MUSIC_AND_MENUS(0);
+    INCLUDE_MUSIC_AND_MENUS(0),
+    // players and servers with other versions go by the order, so new ones have to be last
+    VOICE_ALL_MOB_NOISES(0);
 
     /** The values of ASK_WHEN. */
     public static final int NEAR = 0, IN_VIEW = 1, OWN_ACTIONS = 2;

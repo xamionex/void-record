@@ -1,10 +1,19 @@
 package com.voidrecord.audio;
 
-/** @param pitch in semitones, which also makes it shorter or longer, like a tape */
-public record Effects(int pitch, boolean reverse, boolean echo) {
-    public static final Effects NONE = new Effects(0, false, false);
-    public static final int MAX_PITCH = 12;
+/**
+ * @param pitch in semitones, which also makes it shorter or longer, like a tape
+ * @param volume in percent of the original sound. It has to be applied after everything else, when the recording is made as loud as the original.
+ */
+public record Effects(int pitch, int volume, boolean reverse, boolean echo) {
+    public static final Effects NONE = new Effects(0, 100, false, false);
+    public static final int MAX_PITCH = 12, MIN_VOLUME = 10, MAX_VOLUME = 200;
 
+    public Effects withPitch(int pitch) { return new Effects(pitch, volume, reverse, echo); }
+    public Effects withVolume(int volume) { return new Effects(pitch, volume, reverse, echo); }
+    public Effects withReverse(boolean reverse) { return new Effects(pitch, volume, reverse, echo); }
+    public Effects withEcho(boolean echo) { return new Effects(pitch, volume, reverse, echo); }
+
+    /** Everything except for the volume. */
     public Pcm apply(Pcm in) {
         float[] s = in.samples();
         if (pitch != 0 && s.length > 0) s = Pcm.stretch(s, Math.pow(2, pitch / 12.0));

@@ -4,6 +4,7 @@
   "package": "com.voidrecord.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "EntityRendererMixin",
     "SoundBufferLibraryMixin",
     "SoundEngineMixin",
     "SoundManagerAccessor"

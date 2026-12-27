@@ -1,6 +1,7 @@
 package com.voidrecord;
 
 import com.voidrecord.audio.Take;
+import com.voidrecord.audio.Tuning;
 import com.voidrecord.audio.Wav;
 import net.minecraft.resources.Identifier;
 
@@ -58,6 +59,7 @@ final class Storage {
                 : Identifier.tryParse(name.substring(0, i) + ":" + name.substring(i + 2, name.length() - 4).replace('~', '/'));
     }
 
+    /** Fills both in the order they were recorded, with the newest last. */
     void load(Map<Identifier, Take> takes, Map<Identifier, Voice> voices) {
         if (!Files.isDirectory(dir)) return;
         Map<Identifier, Voice> known = loadVoices();
@@ -77,12 +79,17 @@ final class Storage {
         } catch (IOException e) {
             VoidRecord.LOGGER.error("Could not list recordings in {}", dir, e);
         }
+        for (Identifier key : known.keySet()) {
+            if (!takes.containsKey(key)) continue;
+            takes.put(key, takes.remove(key));
+            voices.put(key, voices.remove(key));
+        }
         VoidRecord.LOGGER.info("Void Record: loaded {} recordings", takes.size());
     }
 
-    /** Later lines replace earlier ones for the same sound. */
+    /** In the order they were recorded. Later lines replace earlier ones for the same sound. */
     private Map<Identifier, Voice> loadVoices() {
-        Map<Identifier, Voice> known = new HashMap<>();
+        Map<Identifier, Voice> known = new LinkedHashMap<>();
         Path file = dir.resolve("voices.txt");
         if (!Files.exists(file)) return known;
         try {
@@ -91,13 +98,46 @@ final class Storage {
                 Identifier key = parts.length == 3 ? Identifier.tryParse(parts[0]) : null;
                 if (key == null) continue;
                 try {
-                    known.put(key, new Voice(parts[1], Float.parseFloat(parts[2])));
+                    Voice voice = new Voice(parts[1], Float.parseFloat(parts[2]));
+                    known.remove(key);
+                    known.put(key, voice);
                 } catch (NumberFormatException ignored) {}
             }
         } catch (IOException e) {
             VoidRecord.LOGGER.warn("Could not read {}", file, e);
         }
         return known;
+    }
+
+    /** Only those that aren't played as they were recorded. */
+    Map<Identifier, Tuning> loadTunings() {
+        Map<Identifier, Tuning> out = new LinkedHashMap<>();
+        Path file = dir.resolve("tunings.txt");
+        if (!Files.exists(file)) return out;
+        try {
+            for (String line : Files.readAllLines(file)) {
+                String[] parts = line.split("\t");
+                Identifier key = parts.length == 3 ? Identifier.tryParse(parts[0]) : null;
+                if (key == null) continue;
+                try {
+                    out.put(key, new Tuning(Integer.parseInt(parts[1]), Integer.parseInt(parts[2])));
+                } catch (NumberFormatException ignored) {}
+            }
+        } catch (IOException e) {
+            VoidRecord.LOGGER.warn("Could not read {}", file, e);
+        }
+        return out;
+    }
+
+    void saveTunings(Map<Identifier, Tuning> tunings) {
+        List<String> lines = new ArrayList<>();
+        tunings.forEach((key, t) -> lines.add(key + "\t" + t.pitch() + "\t" + t.volume()));
+        try {
+            Files.createDirectories(dir);
+            Files.write(dir.resolve("tunings.txt"), lines);
+        } catch (IOException e) {
+            VoidRecord.LOGGER.error("Could not save the sound settings", e);
+        }
     }
 
     void save(Identifier key, Voice voice, Take take) {

@@ -3,6 +3,8 @@ package com.voidrecord.client;
 import com.mojang.blaze3d.audio.SoundBuffer;
 import com.voidrecord.VoidRecord;
 import com.voidrecord.audio.Pcm;
+import com.voidrecord.audio.Take;
+import com.voidrecord.audio.Tuning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
@@ -35,9 +37,13 @@ public final class Playback {
         return Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "sounds/" + kind + "/" + next++ + ".ogg");
     }
 
-    static Identifier add(com.voidrecord.audio.Take take) {
+    static Identifier add(Take take, Tuning tuning) {
         Identifier file = newFile("take");
-        FILES.put(file, () -> new Samples(take.rate(), take.decode()));
+        FILES.put(file, () -> {
+            if (tuning.equals(Tuning.NONE)) return new Samples(take.rate(), take.decode());
+            Pcm pcm = tuning.apply(take.toPcm());
+            return new Samples(pcm.rate(), pcm.toShorts());
+        });
         return file;
     }
 

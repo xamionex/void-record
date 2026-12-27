@@ -5,10 +5,18 @@
   "voidrecord.filter.recorded": "Recorded",
   "voidrecord.filter.heard": "Heard, Not Recorded",
   "voidrecord.filter.all": "All Sounds",
+  "voidrecord.sort": "Sort",
+  "voidrecord.sort.name": "Name",
+  "voidrecord.sort.newest": "Newest",
   "voidrecord.empty.recorded": "Nobody has recorded anything yet.",
   "voidrecord.empty.heard": "You have not heard anything new since you joined.",
   "voidrecord.empty.all": "There are no sounds.",
   "voidrecord.nothing_found": "Nothing found.",
+  "voidrecord.sound_settings": "Sound Settings",
+  "voidrecord.sound_settings.short": "Settings",
+  "voidrecord.sound_settings.description": "Changes the pitch and volume of this recording.",
+  "voidrecord.sound_settings.unrecorded": "Record it first.",
+  "voidrecord.sound_settings.everyone": "Everyone in this world will hear it like this.",
   "voidrecord.import": "Import Recordings",
   "voidrecord.import.description": "Brings over recordings that were made with Sound Mimic. Only the host and operators can do this.",
   "voidrecord.import.world": "From",
@@ -65,5 +73,7 @@
   "options.voidrecord.silence_unrecorded": "Silence Unrecorded Sounds",
   "options.voidrecord.silence_unrecorded.description": "Sounds are silent until someone records them. When off, they sound normal until then.",
   "options.voidrecord.include_music_and_menus": "Music, Discs and Menus",
-  "options.voidrecord.include_music_and_menus.description": "These have to be recorded too. When off, they always sound normal."
+  "options.voidrecord.include_music_and_menus.description": "These have to be recorded too. When off, they always sound normal.",
+  "options.voidrecord.voice_all_mob_noises": "Voice All Mob Noises When Hearing It",
+  "options.voidrecord.voice_all_mob_noises.description": "When a mob opens the recorder, all of its other noises follow one after the other. Later skips the rest of them for now."
 }
