@@ -116,14 +116,20 @@ public class RecordScreen extends Screen {
         playGameButton = null;
         if (showsGame) playGameButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playInGame()).bounds(x + w - 40, row + 26, 40, 16)
                 .tooltip(Tooltip.create(Component.literal("How it can sound in the game. The pitch is a different one every time."))).build());
-        addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(roomy ? middle - 50 : middle + 2, height - 26, 100, 20).build());
+        int bottomX = middle - (roomy ? 92 : 126);
+        if (!roomy) bottomX += 68; // the button for the effects comes first
+        addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(bottomX, height - 26, 48, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Let someone else do this"), b -> {
+            Hearing.pass(key);
+            onClose();
+        }).bounds(bottomX + 50, height - 26, 134, 20).tooltip(Tooltip.create(Component.literal("You can't record this for 2 minutes"))).build());
         if (roomy) panel.show(width - EffectsPanel.WIDTH - 8, 34, EffectsPanel.WIDTH, height - 8, this::addRenderableWidget);
         else {
             if (effectsOpen) panel.show(leftX, 34, half, height - 44, this::addRenderableWidget);
             addRenderableWidget(Button.builder(Component.literal(effectsOpen ? "< Original" : "Effects"), b -> {
                 effectsOpen = !effectsOpen;
                 rebuildWidgets();
-            }).bounds(middle - 102, height - 26, 100, 20).build());
+            }).bounds(middle - 126, height - 26, 66, 20).build());
         }
         refresh();
     }

@@ -4,12 +4,14 @@ import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
@@ -28,6 +30,8 @@ import java.util.Set;
 public final class Hearing {
     /** After closing the recorder without finishing, the same sound won't open it again for this long. */
     private static final long SNOOZE = 30_000;
+    /** How long the player can't record what they left to someone else. */
+    private static final long PASS = 120_000;
     /** How long to wait before asking the server for the same sound again, for example because someone else is recording it. */
     private static final long ASK_AGAIN = 10_000;
     private static final long AFTER_JOINING = 3_000;
@@ -41,6 +45,8 @@ public final class Hearing {
 
     private static final Set<Identifier> HEARD = new LinkedHashSet<>();
     private static final Map<Identifier, Long> snoozedUntil = new HashMap<>();
+    /** What the player left to someone else. */
+    private static final Map<Identifier, Long> passedUntil = new HashMap<>();
     /** Sounds from while a screen was open, like the one of a chest. They get their turn once it's closed. With how far away they were. */
     private static final Map<Identifier, Float> MISSED = new LinkedHashMap<>();
     /** The other sounds of the mob that was heard, see VOICE_ALL_MOB_NOISES. */
@@ -126,7 +132,7 @@ public final class Hearing {
     /** There is nothing to imitate for some sounds. */
     private static boolean isWanted(Identifier key) { return ClientOptions.is(RecordOption.SOUNDS_WITHOUT_ORIGINAL) || Originals.exists(key); }
 
-    private static boolean isSnoozed(Identifier key) { return snoozedUntil.getOrDefault(key, 0L) > Util.getMillis(); }
+    private static boolean isSnoozed(Identifier key) { return Math.max(snoozedUntil.getOrDefault(key, 0L), passedUntil.getOrDefault(key, 0L)) > Util.getMillis(); }
 
     private static boolean isBusy(Minecraft client) {
         return client.gui.screen() != null || client.gui.overlay() != null || waiting != null || Util.getMillis() < askedUntil;
@@ -180,8 +186,16 @@ public final class Hearing {
     static void choose(Identifier key) {
         if (waiting != null) waiting.cancel(); // only one at a time
         waiting = null;
+        Minecraft client = Minecraft.getInstance();
+        client.gui.setScreen(null);
+        long left = passedUntil.getOrDefault(key, 0L) - Util.getMillis();
+        if (left > 0) {
+            long seconds = left / 1000 + 1;
+            client.gui.hud.setOverlayMessage(Component.literal(String.format("You let someone else record %s. You can again in %d:%02d.",
+                    SoundKeys.displayName(key), seconds / 60, seconds % 60)).withStyle(ChatFormatting.GRAY), false);
+            return;
+        }
         chosen = key;
-        Minecraft.getInstance().gui.setScreen(null);
         send(key, new Payloads.RequestRecord(key, true));
     }
 
@@ -201,6 +215,13 @@ public final class Hearing {
     static void onReplaced(RecordScreen screen) {
         waiting = screen;
         waited = 0;
+    }
+
+    /** The player lets someone else record this. If it's a mob with more sounds to record, they get those too. Comes before onClosed. */
+    static void pass(Identifier key) {
+        long until = Util.getMillis() + PASS;
+        passedUntil.put(key, until);
+        for (Identifier other : QUEUE) passedUntil.put(other, until);
     }
 
     static void onClosed(Identifier key, boolean finished) {
@@ -262,6 +283,7 @@ public final class Hearing {
         queueTotal = 0;
         askedUntil = 0;
         snoozedUntil.clear();
+        passedUntil.clear();
         waiting = null;
         chosen = null;
         target = null;
