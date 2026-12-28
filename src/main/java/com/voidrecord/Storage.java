@@ -1,5 +1,6 @@
 package com.voidrecord;
 
+import com.voidrecord.audio.Effect;
 import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
@@ -14,38 +15,52 @@ import java.util.stream.Stream;
 /** The folder "voidrecord" of a world: a wav file for every sound, a list of who made them, and the options. */
 final class Storage {
     static final String FOLDER = "voidrecord";
+    private static final String ALLOWED_EFFECTS = "allowed_effects";
 
     private final Path dir;
 
     /** @param dir the folder itself, which can also be the one of another world */
     Storage(Path dir) { this.dir = dir; }
 
-    int[] loadOptions() {
-        int[] values = RecordOption.defaults();
-        Path file = dir.resolve("options.properties");
-        if (!Files.exists(file)) return values;
+    private Path optionsFile() { return dir.resolve("options.properties"); }
+
+    private Properties readOptions() {
         Properties saved = new Properties();
+        Path file = optionsFile();
+        if (!Files.exists(file)) return saved;
         try (var in = Files.newBufferedReader(file)) {
             saved.load(in);
         } catch (IOException | IllegalArgumentException e) {
             VoidRecord.LOGGER.warn("Could not read {}", file, e);
         }
+        return saved;
+    }
+
+    Set<Effect.Kind> loadAllowedEffects() {
+        String names = readOptions().getProperty(ALLOWED_EFFECTS);
+        return names == null ? Effect.allowedByDefault() : Effect.kinds(List.of(names.trim().split("\\s*,\\s*")));
+    }
+
+    int[] loadOptions() {
+        int[] values = RecordOption.defaults();
+        Properties saved = readOptions();
         for (RecordOption o : RecordOption.values()) {
             try {
                 values[o.ordinal()] = o.clamp(Integer.parseInt(saved.getProperty(o.id(), String.valueOf(o.byDefault)).trim()));
             } catch (NumberFormatException e) {
-                VoidRecord.LOGGER.warn("{} in {} is not a number", o.id(), file);
+                VoidRecord.LOGGER.warn("{} in {} is not a number", o.id(), optionsFile());
             }
         }
         return values;
     }
 
-    void saveOptions(int[] values) {
+    void saveOptions(int[] values, Set<Effect.Kind> allowedEffects) {
         Properties saved = new Properties();
         for (RecordOption o : RecordOption.values()) saved.setProperty(o.id(), String.valueOf(values[o.ordinal()]));
+        saved.setProperty(ALLOWED_EFFECTS, String.join(",", allowedEffects.stream().map(Enum::name).sorted().toList()));
         try {
             Files.createDirectories(dir);
-            try (var out = Files.newBufferedWriter(dir.resolve("options.properties"))) {
+            try (var out = Files.newBufferedWriter(optionsFile())) {
                 saved.store(out, "Void Record options of this world");
             }
         } catch (IOException e) {

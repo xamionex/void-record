@@ -39,6 +39,7 @@ public class VoidRecord implements ModInitializer {
     public void onInitialize() {
         var toClient = PayloadTypeRegistry.clientboundPlay();
         toClient.register(Payloads.Options.ID, Payloads.Options.CODEC);
+        toClient.register(Payloads.AllowedEffects.ID, Payloads.AllowedEffects.CODEC);
         toClient.register(Payloads.PlayerBusy.ID, Payloads.PlayerBusy.CODEC);
         toClient.register(Payloads.Known.ID, Payloads.Known.CODEC);
         toClient.register(Payloads.SyncTake.ID, Payloads.SyncTake.CODEC);
@@ -59,6 +60,7 @@ public class VoidRecord implements ModInitializer {
         toServer.registerLarge(Payloads.SubmitTuned.ID, Payloads.SubmitTuned.CODEC, Payloads.MAX_BYTES);
         toServer.register(Payloads.Busy.ID, Payloads.Busy.CODEC);
         toServer.register(Payloads.SetOption.ID, Payloads.SetOption.CODEC);
+        toServer.register(Payloads.AllowedEffects.ID, Payloads.AllowedEffects.CODEC);
         toServer.register(Payloads.FindImports.ID, Payloads.FindImports.CODEC);
         toServer.register(Payloads.RunImport.ID, Payloads.RunImport.CODEC);
 
@@ -82,6 +84,9 @@ public class VoidRecord implements ModInitializer {
         receive(Payloads.CancelRecord.ID, (server, player, p) -> server.onCancel(player, p.key()));
         receive(Payloads.SetOption.ID, (server, player, p) -> {
             if (server.canChangeOptions(player)) server.setOption(p.option(), p.value());
+        });
+        receive(Payloads.AllowedEffects.ID, (server, player, p) -> {
+            if (server.canChangeOptions(player)) server.setAllowedEffects(p.kinds());
         });
         receive(Payloads.Heard.ID, (server, player, p) -> server.onHeard(player, p.key(), p.distance(), p.ready()));
         receive(Payloads.SetTuning.ID, (server, player, p) -> server.onTune(player, p.key(), p.tuning()));

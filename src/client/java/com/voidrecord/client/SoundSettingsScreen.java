@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
@@ -44,7 +45,7 @@ public class SoundSettingsScreen extends Screen {
         addRenderableWidget(new GameEffectsButton(x, y, WIDTH, () -> tuning.steady(), v -> tuning = tuning.withSteady(v)));
         addRenderableWidget(Button.builder(Component.literal("Play"), b -> play()).bounds(x, y + 20, HALF, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
-            tuning = Tuning.NONE;
+            tuning = Tuning.NONE.withSteady(!ClientOptions.is(RecordOption.GAME_EFFECTS));
             panel.set(List.of());
             rebuildWidgets();
         }).bounds(right, y + 20, HALF, 20).build());

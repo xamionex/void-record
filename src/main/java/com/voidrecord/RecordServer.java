@@ -43,12 +43,14 @@ public final class RecordServer {
     /** Recordings that players still have to get. */
     private final Map<UUID, Deque<Identifier>> unsent = new HashMap<>();
     private final int[] options;
+    private Set<Effect.Kind> allowedEffects;
     private boolean importing;
 
     public RecordServer(MinecraftServer server) {
         this.server = server;
         this.storage = new Storage(worldFolder().resolve(Storage.FOLDER));
         this.options = storage.loadOptions();
+        this.allowedEffects = storage.loadAllowedEffects();
         storage.load(takes, voices);
         tunings.putAll(storage.loadTunings());
         tunings.keySet().retainAll(takes.keySet());
@@ -66,8 +68,37 @@ public final class RecordServer {
         int clamped = option.clamp(value);
         if (get(option) == clamped) return;
         options[option.ordinal()] = clamped;
-        storage.saveOptions(options);
+        storage.saveOptions(options, allowedEffects);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sendOptions(p);
+    }
+
+    /** Finished recordings keep the effects they have. */
+    public void setAllowedEffects(Set<Effect.Kind> kinds) {
+        if (allowedEffects.equals(kinds)) return;
+        allowedEffects = Set.copyOf(kinds);
+        storage.saveOptions(options, allowedEffects);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendAllowedEffects(p);
+    }
+
+    private void sendAllowedEffects(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, Payloads.AllowedEffects.ID)) ServerPlayNetworking.send(player, new Payloads.AllowedEffects(allowedEffects));
+    }
+
+    /**
+     * Takes out what isn't allowed, and tells the player.
+     * @param before what the recording had already, which can stay
+     */
+    private Effects permitted(ServerPlayer player, Effects wanted, Effects before) {
+        List<Effect.Kind> had = new ArrayList<>(before.list().stream().map(Effect::kind).toList());
+        List<Effect> kept = new ArrayList<>();
+        Set<String> refused = new LinkedHashSet<>();
+        for (Effect effect : wanted.list()) {
+            if (allowedEffects.contains(effect.kind()) || had.remove(effect.kind())) kept.add(effect);
+            else refused.add(effect.kind().title);
+        }
+        if (!refused.isEmpty())
+            player.sendOverlayMessage(Component.literal("Not allowed in this world: " + String.join(", ", refused)).withStyle(ChatFormatting.GRAY));
+        return new Effects(kept);
     }
 
     /** Only the host of a world and operators can change the options. */
@@ -104,6 +135,7 @@ public final class RecordServer {
         send(player, new Payloads.Known(new LinkedHashMap<>(voices)));
         if (!tunings.isEmpty()) sendTunings(player, new LinkedHashMap<>(tunings));
         sendOptions(player);
+        sendAllowedEffects(player);
         unsent.put(player.getUUID(), new ArrayDeque<>(takes.keySet()));
     }
 
@@ -228,7 +260,8 @@ public final class RecordServer {
         int required = get(RecordOption.REQUIRED_MATCH);
         if (!take.isValid() || !Float.isFinite(score) || required > 0 && score < required) return;
         String name = player.getName().getString();
-        put(key, new Voice(name, required > 0 ? Math.clamp(score, 0, 100) : Voice.UNSCORED), take, tuning);
+        put(key, new Voice(name, required > 0 ? Math.clamp(score, 0, 100) : Voice.UNSCORED), take,
+                new Tuning(permitted(player, tuning.effects(), Effects.NONE), is(RecordOption.TOGGLE_GAME_EFFECTS) ? tuning.steady() : !is(RecordOption.GAME_EFFECTS)));
         server.getPlayerList().broadcastSystemMessage(Component.literal(name + " recorded ").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.GOLD))
                 .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), false);
@@ -260,14 +293,21 @@ public final class RecordServer {
     }
 
     /** The same players can do this who can record it again. */
-    public void onTune(ServerPlayer player, Identifier key, Tuning tuning) {
+    public void onTune(ServerPlayer player, Identifier key, Tuning tuning) { tune(player, key, tuning, tuning(key).effects()); }
+
+    private void tune(ServerPlayer player, Identifier key, Tuning tuning, Effects before) {
         if (!takes.containsKey(key)) return;
+        // their game has changed it already
         if (!canChange(player, key)) {
-            sendTuning(player, key); // their game has changed it already
+            sendTuning(player, key);
             return;
         }
-        if (tuning.equals(tuning(key))) return;
-        saveTuning(key, tuning);
+        Tuning changed = new Tuning(permitted(player, tuning.effects(), before), is(RecordOption.TOGGLE_GAME_EFFECTS) ? tuning.steady() : tuning(key).steady());
+        if (changed.equals(tuning(key))) {
+            sendTuning(player, key);
+            return;
+        }
+        saveTuning(key, changed);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sendTuning(p, key);
     }
 
@@ -277,8 +317,12 @@ public final class RecordServer {
      */
     public void onOldTune(ServerPlayer player, Identifier key, Effects more, Boolean steady) {
         List<Effect> list = new ArrayList<>(tuning(key).effects().list());
+        // their pitch slider is this effect, so it goes with the other one
+        if (allowedEffects.contains(Effect.Kind.PITCH)) list.add(Effect.of(Effect.Kind.TAPE));
+        Effects before = new Effects(list);
+        list = new ArrayList<>(tuning(key).effects().list());
         list.addAll(more.list());
-        onTune(player, key, new Tuning(new Effects(list), steady == null ? tuning(key).steady() : steady));
+        tune(player, key, new Tuning(new Effects(list), steady == null ? tuning(key).steady() : steady), before);
     }
 
     /** With its effects, for players with a version that can't do that. */

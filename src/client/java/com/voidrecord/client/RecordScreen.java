@@ -41,7 +41,7 @@ public class RecordScreen extends Screen {
     private Result result;
     private Effects effects = Effects.NONE;
     /** The game may not change its pitch. This stays when it's recorded again. */
-    private boolean steady;
+    private boolean steady = !ClientOptions.is(RecordOption.GAME_EFFECTS);
     private int calculations;
     private Microphone mic;
     private long countdownEnd;
@@ -161,7 +161,7 @@ public class RecordScreen extends Screen {
     }
 
     private void playTake() {
-        if (result != null && result.sound != null) Playback.play(result.sound, steady ? 1 : GamePitch.next(key));
+        if (result != null && result.sound != null) Playback.play(result.sound, ClientTakes.isSteady(steady) ? 1 : GamePitch.next(key));
     }
 
     private void setEffects(Effects changed) {

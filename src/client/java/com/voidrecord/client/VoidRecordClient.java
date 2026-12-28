@@ -19,6 +19,7 @@ public class VoidRecordClient implements ClientModInitializer {
     public void onInitializeClient() {
         PersonalOptions.load();
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Options.ID, (p, ctx) -> ClientOptions.accept(p));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.AllowedEffects.ID, (p, ctx) -> ClientOptions.acceptAllowedEffects(p.kinds()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.PlayerBusy.ID, (p, ctx) -> BusyPlayers.accept(p));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Known.ID, (p, ctx) -> ClientTakes.know(p.voices()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.SyncTake.ID, (p, ctx) -> ClientTakes.accept(p.key(), p.voice(), p.take()));

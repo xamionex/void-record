@@ -43,7 +43,7 @@ public class DoOverScreen extends Screen {
 
     @Override
     protected void init() {
-        Tabs.add(layout, parent, false);
+        Tabs.add(layout, parent, Tabs.Tab.SOUNDS, width);
         list = layout.addToContents(new SoundList());
         LinearLayout footer = layout.addToFooter(LinearLayout.vertical().spacing(4));
         LinearLayout top = footer.addChild(LinearLayout.horizontal().spacing(4));
@@ -167,7 +167,7 @@ public class DoOverScreen extends Screen {
         private static String tuned(Identifier key) {
             Tuning t = ClientTakes.tuning(key);
             String effects = t.effects().list().stream().map(e -> e.kind().title).collect(Collectors.joining(", "));
-            return (effects.isEmpty() ? "" : " Effects: " + effects + ".") + (t.steady() ? " Without game effects." : "");
+            return (effects.isEmpty() ? "" : " Effects: " + effects + ".") + (ClientTakes.isSteady(t.steady()) ? " Without game effects." : "");
         }
 
         private static void play(Identifier key) {

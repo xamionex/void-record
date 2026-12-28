@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.RecordOption;
 import com.voidrecord.Voice;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
@@ -59,7 +60,10 @@ public final class ClientTakes {
     static Tuning tuning(Identifier key) { return TUNINGS.getOrDefault(key, Tuning.NONE); }
 
     /** Does this always play at the pitch it was recorded at? */
-    public static boolean isSteady(SoundInstance instance) { return hasArrived(instance.getIdentifier()) && tuning(instance.getIdentifier()).steady(); }
+    public static boolean isSteady(SoundInstance instance) { return hasArrived(instance.getIdentifier()) && isSteady(tuning(instance.getIdentifier()).steady()); }
+
+    /** @param steady what was chosen for the recording, which only counts if the host allows that */
+    static boolean isSteady(boolean steady) { return ClientOptions.is(RecordOption.TOGGLE_GAME_EFFECTS) ? steady : !ClientOptions.is(RecordOption.GAME_EFFECTS); }
 
     /** Servers before 1.4.0 can't keep the effects of a recording. */
     static boolean canHaveEffects() { return ClientPlayNetworking.canSend(Payloads.SetTuning.ID); }

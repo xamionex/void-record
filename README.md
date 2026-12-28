@@ -10,7 +10,7 @@ The first time you hear something that nobody has recorded yet, the recorder ope
 
 ![Recording a cow](screenshots/recording.png)
 
-Many sounds have several variants. **Variant** switches between them, and you can match any of them. **New Effect** on the right has 22 effects to put on your recording, like Pitch, Volume, Echo, Robot, Demon and Radio. Each one has its own settings. They work one after the other, and you can add the same one more than once. In small windows, the **Effects** button switches between them and the original. The game makes most sounds a bit higher or lower every time, and babies much higher. Turn **Game Effects** off to always hear your recording the way you made it. While it's on, **Play** sounds like it would in the game. **Later** closes the recorder and leaves the sound for another time.
+Many sounds have several variants. **Variant** switches between them, and you can match any of them. **New Effect** on the right puts effects on your recording. Everyone can use Pitch and Volume, and the host can allow 20 more, like Echo, Robot, Demon and Radio. Each one has its own settings. They work one after the other, and you can add the same one more than once. In small windows, the **Effects** button switches between them and the original. The game makes most sounds a bit higher or lower every time, and babies much higher. If the host allows it, you can turn **Game Effects** off to always hear your recording the way you made it. While they're on, **Play** sounds like it would in the game. **Later** closes the recorder and leaves the sound for another time.
 
 The score compares how the loudness and the tones change over time, and how long both sounds are. It can't tell whether something is a good imitation the way a person can, so if it's too strict for you, lower **Required Match**. At 0% there's no score, and everything counts.
 
@@ -18,7 +18,7 @@ The score compares how the loudness and the tones change over time, and how long
 
 ![The list of all recorded sounds](screenshots/do-over.png)
 
-Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. **Sound Settings** changes the effects of a finished recording for everyone, as often as you like, because they are saved separately from your voice. It can also turn **Game Effects** on or off. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game, and **Sort** switches between the newest ones first and their names.
+Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. **Sound Settings** changes the effects of a finished recording for everyone, as often as you like, because they are saved separately from your voice. If the host allows it, you can also turn **Game Effects** on or off there. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game, and **Sort** switches between the newest ones first and their names.
 
 ## Options
 
@@ -47,6 +47,12 @@ These are for everyone in the world. Only the host and operators can change them
 - **Sounds Without an Original** (off): some sounds of the game are silent, so there is nothing to imitate. Turn it on to let the recorder open for them too. You can always record them from the list of sounds.
 - **Only Do-over Your Own Sounds** (on): only the player who recorded a sound can record it again or change its **Sound Settings**. Recordings from Sound Mimic count for everyone.
 
+The **Allowed Effects & Using Game Effects** tab next to them is also for everyone in the world:
+
+- **Game Effects are used by default** (on): the game makes most sounds a bit higher or lower every time, and babies much higher. When off, recordings always have the pitch they were made with.
+- **Game Effects can be toggled** (off): players can turn them on or off for each recording. When off, all recordings use the default.
+- **Allowed effects** (Pitch and Volume): what players can put on their recordings. Click **Add Effect**, select as many as you like and click **Add All Selected**, or allow everything with **Add All**. Finished recordings keep the effects they have.
+
 ## Recordings of other worlds
 
 The host can bring over the recordings of another world: open **Do-over Sounds**, click **Import Recordings** and choose the world they're from. They keep their **Sound Settings** and who made them. Sounds that are recorded already stay as they are, and the other world keeps its recordings. On a server, copy the `voidrecord` folder of the other world into the folder of the server's world first, and call it `voidrecord_import`.
@@ -57,7 +63,7 @@ This also works for recordings that were made with Sound Mimic. Those are cleane
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.4.0+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.5.0+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
 3. Start Minecraft with the **Fabric 26.4.1** profile.
 

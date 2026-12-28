@@ -3,6 +3,7 @@ package com.voidrecord.net;
 import com.voidrecord.RecordOption;
 import com.voidrecord.Voice;
 import com.voidrecord.VoidRecord;
+import com.voidrecord.audio.Effect;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class Payloads {
@@ -42,6 +44,16 @@ public final class Payloads {
         public static final StreamCodec<RegistryFriendlyByteBuf, Options> CODEC = StreamCodec.ofMember(
                 (p, buf) -> { buf.writeVarIntArray(p.values); buf.writeBoolean(p.editable); },
                 buf -> new Options(buf.readVarIntArray(64), buf.readBoolean()));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: the effects that players can use. Client -> server: change them, which only works for the host and operators. */
+    public record AllowedEffects(Set<Effect.Kind> kinds) implements CustomPacketPayload {
+        public static final Type<AllowedEffects> ID = id("allowed_effects");
+        // by name, because other versions have other effects
+        public static final StreamCodec<RegistryFriendlyByteBuf, AllowedEffects> CODEC = StreamCodec.ofMember(
+                (p, buf) -> buf.writeUtf(String.join(",", p.kinds.stream().map(Enum::name).toList()), 1024),
+                buf -> new AllowedEffects(Effect.kinds(List.of(buf.readUtf(1024).split(",")))));
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 

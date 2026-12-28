@@ -27,7 +27,7 @@ public class OptionsScreen extends OptionsSubScreen {
     }
 
     @Override
-    protected void addTitle() { Tabs.add(layout, lastScreen, true); }
+    protected void addTitle() { Tabs.add(layout, lastScreen, Tabs.Tab.OPTIONS, width); }
 
     private static Component text(String id) { return Component.translatable("options.voidrecord." + id); }
 
@@ -66,6 +66,7 @@ public class OptionsScreen extends OptionsSubScreen {
         list.addHeader(text(canChange ? "everyone" : active ? "host_only" : "no_world"));
         if (!active) return;
         for (RecordOption o : RecordOption.values()) {
+            if (o == RecordOption.GAME_EFFECTS || o == RecordOption.TOGGLE_GAME_EFFECTS) continue; // see EffectOptionsScreen
             String id = o.id();
             boolean editable = canChange && ClientOptions.isKnown(o);
             if (o == RecordOption.ASK_WHEN) {

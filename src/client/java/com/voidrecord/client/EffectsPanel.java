@@ -13,6 +13,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -65,14 +66,17 @@ final class EffectsPanel {
     private void refresh() {
         if (rows == null) return;
         newButton.setMessage(Component.literal(picking ? "Cancel" : "New Effect"));
-        newButton.active = enabled && (picking || effects.size() < Effects.MAX);
+        newButton.active = enabled && (picking || effects.size() < Effects.MAX && !kinds().isEmpty());
         deleteButton.active = enabled && !picking && selected >= 0;
         for (Row row : rows.children()) for (AbstractWidget w : row.widgets) w.active = enabled;
     }
 
+    /** What the host allows, in the usual order. */
+    private static List<Effect.Kind> kinds() { return Arrays.stream(Effect.Kind.values()).filter(ClientOptions.allowedEffects()::contains).toList(); }
+
     private void fill() {
         List<Row> all = new ArrayList<>();
-        if (picking) for (Effect.Kind kind : Effect.Kind.values()) all.add(new Row(kind));
+        if (picking) for (Effect.Kind kind : kinds()) all.add(new Row(kind));
         else for (int i = 0; i < effects.size(); i++) all.add(new Row(i));
         rows.fill(all);
         refresh();
@@ -130,7 +134,7 @@ final class EffectsPanel {
             if (!children().isEmpty()) return;
             Font font = Minecraft.getInstance().font;
             int y = getY() + 6;
-            for (var line : font.split(Component.literal("Effects change how your recording sounds."), getWidth() - 12)) {
+            for (var line : font.split(Component.literal(kinds().isEmpty() ? "The host doesn't allow any effects in this world." : "Effects change how your recording sounds."), getWidth() - 12)) {
                 ctx.text(font, line, getX() + 6, y, 0xFFAAAAAA, false);
                 y += 10;
             }

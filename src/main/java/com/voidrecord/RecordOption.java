@@ -15,7 +15,11 @@ public enum RecordOption {
     VOICE_ALL_MOB_NOISES(0),
     /** Only clients know which sounds those are, because servers have no sound files. */
     SOUNDS_WITHOUT_ORIGINAL(0),
-    ONLY_OWN_DO_OVERS(1);
+    ONLY_OWN_DO_OVERS(1),
+    /** Whether the game changes the pitch of recordings. This and the next one have a menu of their own, together with the allowed effects. */
+    GAME_EFFECTS(1),
+    /** Whether each recording can have its own setting for that. */
+    TOGGLE_GAME_EFFECTS(0);
 
     /** The values of ASK_WHEN. */
     public static final int NEAR = 0, IN_VIEW = 1, OWN_ACTIONS = 2;

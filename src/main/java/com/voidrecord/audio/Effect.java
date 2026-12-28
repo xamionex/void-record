@@ -1,7 +1,10 @@
 package com.voidrecord.audio;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /** @param values one for each of the settings of its kind */
 public record Effect(Kind kind, List<Integer> values) {
@@ -66,6 +69,16 @@ public record Effect(Kind kind, List<Integer> values) {
             this.filter = filter;
             this.settings = List.of(settings);
         }
+    }
+
+    /** What players can use until the host changes it. As a constant it would crash, because the kinds load this class before they exist. */
+    public static Set<Kind> allowedByDefault() { return Set.of(Kind.PITCH, Kind.VOLUME); }
+
+    /** Leaves out the ones of newer versions. */
+    public static Set<Kind> kinds(Collection<String> names) {
+        Set<Kind> kinds = EnumSet.noneOf(Kind.class);
+        for (Kind kind : Kind.values()) if (names.contains(kind.name())) kinds.add(kind);
+        return kinds;
     }
 
     /** Nobody knows where these come from, so they can't be trusted. @return null if a newer version made it */

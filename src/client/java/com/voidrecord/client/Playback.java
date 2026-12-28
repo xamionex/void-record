@@ -145,7 +145,7 @@ public final class Playback {
         Minecraft client = Minecraft.getInstance();
         Screen screen = client.gui.screen();
         CompletableFuture.supplyAsync(() -> tuning.apply(take.toPcm()), Util.backgroundExecutor()).thenAcceptAsync(pcm -> {
-            if (client.gui.screen() == screen) play(pcm, tuning.steady() ? 1 : GamePitch.next(key));
+            if (client.gui.screen() == screen) play(pcm, ClientTakes.isSteady(tuning.steady()) ? 1 : GamePitch.next(key));
         }, client);
     }
 
