@@ -82,8 +82,8 @@ public final class Hearing {
         if (!ClientOptions.isActive() || client.level == null || instance instanceof Playback.Preview || !SoundKeys.isValid(key)) return false;
         Sound sound = instance.getSound();
         if (sound.getLocation().getPath().equals("empty")) return false;
-        // the pitch of loops can change all the time
-        if (!instance.isLooping() && client.isSameThread()) GamePitch.heard(key, instance.getPitch());
+        // the pitch and volume of loops can change all the time
+        if (!instance.isLooping() && client.isSameThread()) GameSound.heard(instance);
         if (ClientTakes.isRecorded(key)) return !ClientTakes.hasArrived(key) && ClientOptions.is(RecordOption.SILENCE_UNRECORDED) && !isMutedLoop(instance);
         if (SoundKeys.isMusicOrMenu(key) && !ClientOptions.is(RecordOption.INCLUDE_MUSIC_AND_MENUS)) return false;
         notice(instance);
@@ -277,7 +277,7 @@ public final class Hearing {
     /** Joining a world: forget everything from the one before. */
     static void reset() {
         HEARD.clear();
-        GamePitch.clear();
+        GameSound.clear();
         MISSED.clear();
         QUEUE.clear();
         queueTotal = 0;

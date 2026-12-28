@@ -44,7 +44,7 @@ public class RecordScreen extends Screen {
     private boolean steady = !ClientOptions.is(RecordOption.GAME_EFFECTS);
     /** The same as the result, but as another object, so that playing one doesn't count as playing the other. It sounds different because of the pitch. */
     private Pcm inGame;
-    private float gamePitch = 1;
+    private GameSound game;
     private int calculations;
     private Microphone mic;
     private long countdownEnd;
@@ -115,7 +115,7 @@ public class RecordScreen extends Screen {
         }));
         playGameButton = null;
         if (showsGame) playGameButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playInGame()).bounds(x + w - 40, row + 26, 40, 16)
-                .tooltip(Tooltip.create(Component.literal("How it can sound in the game. The pitch is a different one every time."))).build());
+                .tooltip(Tooltip.create(Component.literal("How it can sound in the game, right next to you. The pitch is a different one every time."))).build());
         int bottomX = middle - (roomy ? 92 : 126);
         if (!roomy) bottomX += 68; // the button for the effects comes first
         addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(bottomX, height - 26, 48, 20).build());
@@ -194,9 +194,9 @@ public class RecordScreen extends Screen {
     /** Like the next time that someone hears it in the game. */
     private void playInGame() {
         if (inGame == null) return;
-        gamePitch = GamePitch.next(key);
+        game = GameSound.next(key);
         gameWave = null;
-        Playback.play(inGame, gamePitch);
+        Playback.play(inGame, game);
     }
 
     private void setEffects(Effects changed) {
@@ -248,7 +248,7 @@ public class RecordScreen extends Screen {
             if (number != calculations || mic != null) return; // something newer is on its way
             result = done;
             inGame = done.sound == null ? null : new Pcm(done.sound.rate(), done.sound.samples());
-            gamePitch = GamePitch.next(key);
+            game = GameSound.next(key);
             gameWave = null;
             if (done.sound != null && !compare.isEmpty() && variant != done.variant) {
                 variant = done.variant;
@@ -393,7 +393,7 @@ public class RecordScreen extends Screen {
     /** All waves have the same scale, so you can see which one is longer. */
     private float scale() {
         float a = original() == null ? 0 : original().seconds(), b = result == null || result.sound == null ? 0 : result.sound.seconds();
-        if (showsGame) b /= Math.min(1, Math.min(gamePitch, GamePitch.lowest(key)));
+        if (showsGame) b /= Math.min(1, Math.min(game == null ? 1 : game.pitch, GameSound.lowest(key)));
         return Math.max(0.1f, Math.max(a, b));
     }
 
@@ -418,7 +418,7 @@ public class RecordScreen extends Screen {
         ctx.text(font, length, leftX + half - font.width(length), 36, DARK);
     }
 
-    /** The same sound at the pitch of the last time it was played. Higher is also faster. */
+    /** The same sound at the pitch and volume of the last time it was played. Higher is also faster. */
     private void drawInGame(GuiGraphicsExtractor ctx, Shapes shapes) {
         shapes.fill(rightX - 1, gameY - 1, rightX + half + 1, gameY + gameH + 1, 0xFF000000);
         shapes.fill(rightX, gameY, rightX + half, gameY + gameH, 0xFF20242E);
@@ -426,12 +426,17 @@ public class RecordScreen extends Screen {
             ctx.centeredText(font, Component.literal("How it sounds in the game"), rightX + half / 2, gameY + gameH / 2 - 4, DARK);
             return;
         }
-        float seconds = inGame.seconds() / gamePitch;
+        float seconds = inGame.seconds() / game.pitch;
         int w = Math.clamp(Math.round(seconds / scale() * half), 1, half);
         if (gameWave == null || gameWave.length != w) gameWave = Shapes.columns(inGame, w);
         drawWave(shapes, gameWave, inGame, rightX, gameY, gameH, 0xFFB07CE8, 0xFFE2CCFF);
-        int percent = Math.round((gamePitch - 1) * 100);
-        String about = (percent == 0 ? "Same pitch" : Math.abs(percent) + (percent > 0 ? "% higher" : "% lower")) + ", " + seconds(seconds);
+        int percent = Math.round((game.pitch - 1) * 100);
+        String about = (percent == 0 ? "Same pitch" : Math.abs(percent) + (percent > 0 ? "% higher" : "% lower"));
+        int loud = Math.round(game.volume() * 100);
+        if (loud < 100) about += ", " + loud + "% volume";
+        String full = about + ", " + seconds(seconds);
+        // in small windows the volume matters more than the length, and both would cover the wave
+        if (loud == 100 || font.width(full) <= half * 3 / 5) about = full;
         // most sounds get quiet at the end, so there's nothing below it
         ctx.text(font, about, rightX + half - font.width(about) - 2, gameY + 2, GRAY);
     }

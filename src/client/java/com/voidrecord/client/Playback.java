@@ -106,8 +106,8 @@ public final class Playback {
         private final long start = Util.getMillis();
         private final float speed;
 
-        Preview(Pcm pcm, float pitch) {
-            super(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "preview"), SoundSource.MASTER, 1, pitch, SoundInstance.createUnseededRandom(),
+        Preview(Pcm pcm, float pitch, float volume) {
+            super(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "preview"), SoundSource.MASTER, volume, pitch, SoundInstance.createUnseededRandom(),
                     false, 0, Attenuation.NONE, 0, 0, 0, true);
             this.pcm = pcm;
             this.speed = pitch;
@@ -138,21 +138,25 @@ public final class Playback {
         if (muting && (playing == null || position(playing.pcm) < 0)) setMuting(false);
     }
 
-    static void play(Pcm pcm) { play(pcm, 1); }
+    static void play(Pcm pcm) { play(pcm, 1, 1); }
 
     /** The way it sounds in the game. Many effects take a moment, so this happens on another thread. */
     static void play(Identifier key, Take take, Tuning tuning) {
         Minecraft client = Minecraft.getInstance();
         Screen screen = client.gui.screen();
         CompletableFuture.supplyAsync(() -> tuning.apply(take.toPcm()), Util.backgroundExecutor()).thenAcceptAsync(pcm -> {
-            if (client.gui.screen() == screen) play(pcm, ClientTakes.isSteady(tuning.steady()) ? 1 : GamePitch.next(key));
+            if (client.gui.screen() != screen) return;
+            if (ClientTakes.isSteady(tuning.steady())) play(pcm);
+            else play(pcm, GameSound.next(key));
         }, client);
     }
 
+    static void play(Pcm pcm, GameSound like) { play(pcm, like.pitch, like.volume()); }
+
     /** @param pitch also makes it faster or slower, like in the game */
-    static void play(Pcm pcm, float pitch) {
+    private static void play(Pcm pcm, float pitch, float volume) {
         stop();
-        playing = new Preview(pcm, pitch);
+        playing = new Preview(pcm, pitch, volume);
         short[] data = pcm.toShorts();
         FILES.put(playing.file, () -> new Samples(pcm.rate(), data));
         setMuting(true);
