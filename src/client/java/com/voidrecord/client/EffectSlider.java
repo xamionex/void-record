@@ -1,7 +1,7 @@
 package com.voidrecord.client;
 
 import com.voidrecord.audio.Effect;
-import com.voidrecord.audio.Effects;
+import com.voidrecord.audio.Tuning;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -31,11 +31,11 @@ final class EffectSlider extends AbstractSliderButton {
     static String signed(int pitch) { return (pitch > 0 ? "+" : "") + pitch; }
 
     static EffectSlider pitch(int x, int y, int width, int current, IntConsumer change) {
-        return new EffectSlider(x, y, width, -Effects.MAX_PITCH, Effects.MAX_PITCH, 1, current, "Higher is also shorter, and lower is longer.", v -> "Pitch: " + signed(v), change);
+        return new EffectSlider(x, y, width, -Tuning.MAX_PITCH, Tuning.MAX_PITCH, 1, current, "Higher is also shorter, and lower is longer.", v -> "Pitch: " + signed(v), change);
     }
 
     static EffectSlider volume(int x, int y, int width, int current, String tooltip, IntConsumer change) {
-        return new EffectSlider(x, y, width, Effects.MIN_VOLUME, Effects.MAX_VOLUME, 5, current, tooltip, v -> "Volume: " + v + "%", change);
+        return new EffectSlider(x, y, width, Tuning.MIN_VOLUME, Tuning.MAX_VOLUME, 5, current, tooltip, v -> "Volume: " + v + "%", change);
     }
 
     static EffectSlider setting(int width, Effect.Setting setting, int current, IntConsumer change) {

@@ -139,6 +139,12 @@ public final class RecordServer {
         return SoundKeys.isValid(key) && (is(RecordOption.INCLUDE_MUSIC_AND_MENUS) || !SoundKeys.isMusicOrMenu(key) || takes.containsKey(key));
     }
 
+    /** Recording it again and its settings can be only for the player who made it. */
+    private boolean canChange(ServerPlayer player, Identifier key) {
+        Voice voice = voices.get(key);
+        return voice == null || !is(RecordOption.ONLY_OWN_DO_OVERS) || voice.isBy(player.getName().getString());
+    }
+
     /** From the list of sounds, or from versions of the mod that don't say how far away it was. */
     public void onRequest(ServerPlayer player, Identifier key, boolean doOver) {
         if (!doOver) {
@@ -146,9 +152,8 @@ public final class RecordServer {
             return;
         }
         if (!hasMod(player) || !canRecord(key)) return;
-        Voice voice = voices.get(key);
-        if (voice != null && is(RecordOption.ONLY_OWN_DO_OVERS) && !voice.isBy(player.getName().getString())) {
-            player.sendOverlayMessage(Component.literal("Only " + voice.player() + " can record " + SoundKeys.displayName(key) + " again.").withStyle(ChatFormatting.GRAY));
+        if (!canChange(player, key)) {
+            player.sendOverlayMessage(Component.literal("Only " + voices.get(key).player() + " can record " + SoundKeys.displayName(key) + " again.").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (!tellIfTaken(player, key)) open(player, key);
@@ -242,13 +247,15 @@ public final class RecordServer {
         setTuning(key, Tuning.NONE);
     }
 
-    /** Anyone can do this, just like recording it again. */
-    public void onTune(Identifier key, Tuning tuning) {
-        if (takes.containsKey(key)) setTuning(key, tuning);
+    /** The same players can do this who can record it again. */
+    public void onTune(ServerPlayer player, Identifier key, Tuning tuning) {
+        if (!takes.containsKey(key)) return;
+        if (canChange(player, key)) setTuning(key, tuning);
+        else sendTunings(player, Map.of(key, tunings.getOrDefault(key, Tuning.NONE))); // their game has changed it already
     }
 
     /** From a version that doesn't know about steady ones, so that stays as it is. */
-    public void onOldTune(Identifier key, Tuning tuning) { onTune(key, tuning.withSteady(tunings.getOrDefault(key, Tuning.NONE).steady())); }
+    public void onOldTune(ServerPlayer player, Identifier key, Tuning tuning) { onTune(player, key, tuning.withSteady(tunings.getOrDefault(key, Tuning.NONE).steady())); }
 
     private void setTuning(Identifier key, Tuning tuning) {
         if (tuning.equals(tunings.getOrDefault(key, Tuning.NONE))) return;

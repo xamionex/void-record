@@ -19,13 +19,16 @@ public record Effect(Kind kind, List<Integer> values) {
 
     /** In the order of the picker. */
     public enum Kind {
+        PITCH("Pitch", "A higher or lower voice that takes as long as before.", (in, rate, v) -> Filters.shift(in, rate, v[0]),
+                semitones("Pitch", 7)),
+        /** The samples stay the same here, see Effects.volume(). */
+        VOLUME("Volume", "Louder or quieter than the original. It doesn't change your score.", (in, rate, v) -> in.clone(),
+                new Setting("Volume", 10, 300, 10, 150, "%")),
         ECHO("Echo", "Repeats it, quieter every time.", (in, rate, v) -> Filters.echo(in, rate * v[0] / 1000, v[1] / 100f, v[2]),
                 new Setting("Delay", 50, 800, 10, 170, " ms"), percent("Volume", 45), new Setting("Repeats", 1, 8, 1, 3, "")),
         REVERB("Cave", "Sounds like a large room.", (in, rate, v) -> Filters.reverb(in, rate, v[0] / 100f, v[1] / 100f),
                 percent("Size", 50), percent("Volume", 50)),
         REVERSE("Reverse", "Plays it backwards.", (in, rate, v) -> Filters.reverse(in)),
-        VOICE("Chipmunk or Giant", "A higher or lower voice that takes as long as before.", (in, rate, v) -> Filters.shift(in, rate, v[0]),
-                semitones("Pitch", 7)),
         DEMON("Demon", "Adds a second voice below yours.", (in, rate, v) -> Filters.add(in, Filters.shift(in, rate, -v[0]), v[1] / 100f),
                 new Setting("Depth", 1, 12, 1, 12, ""), percent("Volume", 100)),
         CROWD("Crowd", "Turns you into a whole group.", (in, rate, v) -> Filters.crowd(in, rate, v[0], v[1] / 100f),

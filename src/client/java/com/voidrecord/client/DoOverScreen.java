@@ -150,14 +150,16 @@ public class DoOverScreen extends Screen {
             play = Button.builder(Component.literal("Play"), b -> play(key)).size(50, 20).build();
             play.setTooltip(Tooltip.create(Component.literal(voice == null ? "Plays the normal sound." : "Plays the recording.")));
             doOver = Button.builder(Component.literal(voice == null ? "Record" : "Do-over"), b -> Hearing.choose(key)).size(60, 20).build();
-            doOver.active = voice == null || !ClientOptions.is(RecordOption.ONLY_OWN_DO_OVERS) || voice.isBy(minecraft.player.getName().getString());
-            if (!doOver.active) doOver.setTooltip(Tooltip.create(Component.translatable("voidrecord.do_over.not_yours", voice.player())));
+            boolean canChange = voice == null || !ClientOptions.is(RecordOption.ONLY_OWN_DO_OVERS) || voice.isBy(minecraft.player.getName().getString());
+            Component notYours = canChange ? null : Component.translatable("voidrecord.do_over.not_yours", voice.player());
+            doOver.active = canChange;
+            if (!canChange) doOver.setTooltip(Tooltip.create(notYours));
             // rows are narrow in small windows
             boolean narrow = rowWidth() < 380;
             settings = Button.builder(Component.translatable(narrow ? "voidrecord.sound_settings.short" : "voidrecord.sound_settings"), b -> minecraft.gui.setScreen(new SoundSettingsScreen(parent, key)))
                     .size(narrow ? 50 : 84, 20).build();
-            settings.active = SoundSettingsScreen.isAvailable(key);
-            settings.setTooltip(Tooltip.create(Component.translatable(voice == null ? "voidrecord.sound_settings.unrecorded" : "voidrecord.sound_settings.description").append(tuned(key))));
+            settings.active = canChange && SoundSettingsScreen.isAvailable(key);
+            settings.setTooltip(Tooltip.create((!canChange ? notYours.copy() : Component.translatable(voice == null ? "voidrecord.sound_settings.unrecorded" : "voidrecord.sound_settings.description")).append(tuned(key))));
         }
 
         private static String tuned(Identifier key) {

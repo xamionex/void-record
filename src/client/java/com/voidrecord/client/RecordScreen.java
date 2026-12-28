@@ -49,10 +49,9 @@ public class RecordScreen extends Screen {
     private boolean narrow;
     /** Is there room for the effects next to everything else? In small windows they take the place of the original while they're open. */
     private boolean roomy, effectsOpen;
-    private final EffectsPanel panel = new EffectsPanel(list -> setEffects(effects.withList(list)));
+    private final EffectsPanel panel = new EffectsPanel(list -> setEffects(new Effects(list)));
     private int middle, half, leftX, rightX, waveY, waveH;
     private Button playButton, variantButton, playTakeButton, recordButton, completeButton;
-    private EffectSlider pitchSlider, volumeSlider;
     private float[] originalWave, takeWave;
 
     RecordScreen(Identifier key, boolean fromList) {
@@ -85,7 +84,7 @@ public class RecordScreen extends Screen {
         leftX = middle - 8 - half;
         rightX = middle + 8;
         waveY = 74;
-        waveH = Math.clamp(height - waveY - 124, 30, 130);
+        waveH = Math.clamp(height - waveY - 104, 30, 130);
         originalWave = null;
         takeWave = null;
         int row = waveY + waveH + 6;
@@ -95,10 +94,8 @@ public class RecordScreen extends Screen {
         playTakeButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playTake()).bounds(0, row, 60, 20).build());
         recordButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleRecording()).bounds(0, row, 60, 20).build());
         completeButton = addRenderableWidget(Button.builder(Component.literal("Complete").withStyle(ChatFormatting.GREEN), b -> complete()).bounds(0, row, 70, 20).build());
-        int w = (Math.min(half, 236) - 4) / 2, x = rightX + (half - 2 * w - 4) / 2, y = row + 26;
-        pitchSlider = addRenderableWidget(EffectSlider.pitch(x, y, w, effects.pitch(), v -> setEffects(effects.withPitch(v))));
-        volumeSlider = addRenderableWidget(EffectSlider.volume(x + w + 4, y, w, effects.volume(), "100% is as loud as the original. It doesn't change your score.", v -> setEffects(effects.withVolume(v))));
-        addRenderableWidget(new GameEffectsButton(x, y + 20, 2 * w + 4, () -> steady, v -> steady = v));
+        int w = Math.min(half, 236);
+        addRenderableWidget(new GameEffectsButton(rightX + (half - w) / 2, row + 26, w, () -> steady, v -> steady = v));
         addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(roomy ? middle - 50 : middle + 2, height - 26, 100, 20).build());
         if (roomy) panel.show(width - EffectsPanel.WIDTH - 8, 34, EffectsPanel.WIDTH, height - 8, this::addRenderableWidget);
         else {
@@ -139,7 +136,6 @@ public class RecordScreen extends Screen {
         playTakeButton.setWidth(done && narrow ? 38 : 60);
         completeButton.setWidth(narrow ? 56 : 70);
         completeButton.setVisible(done);
-        pitchSlider.active = volumeSlider.active = !busy && raw != null;
         panel.setEnabled(!busy);
         arrange(leftX, half, playButton, variantButton);
         arrange(rightX, half, playTakeButton, recordButton, completeButton);
@@ -199,8 +195,6 @@ public class RecordScreen extends Screen {
         mic = null;
         if (micFailed) return;
         raw = heard;
-        effects = Effects.NONE.withList(effects.list()); // those can take a while to set up
-        if (pitchSlider != null) rebuildWidgets(); // puts the sliders back
         calculate();
     }
 
@@ -240,7 +234,7 @@ public class RecordScreen extends Screen {
         // about as loud as the original, but very quiet ones would only be noise
         float level = originals.isEmpty() ? 0.12f : Math.clamp(Cleaner.level(originals.get(variant)), 0.05f, 0.25f);
         // the same number that's on the screen decides
-        return new Result(Cleaner.normalize(changed, level * effects.volume() / 100), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
+        return new Result(Cleaner.normalize(changed, level * effects.volume()), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
     }
 
     // ------------------------------------------------------------------ closing
@@ -320,7 +314,7 @@ public class RecordScreen extends Screen {
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
         ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
-        shapes.fill(middle, 34, middle + 1, waveY + waveH + 68, 0x60FFFFFF);
+        shapes.fill(middle, 34, middle + 1, waveY + waveH + 48, 0x60FFFFFF);
         if (showsOriginal()) ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
         for (int x : showsOriginal() ? new int[]{leftX, rightX} : new int[]{rightX}) {

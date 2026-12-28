@@ -79,8 +79,8 @@ public class VoidRecord implements ModInitializer {
             if (server.canChangeOptions(player)) server.setOption(p.option(), p.value());
         });
         receive(Payloads.Heard.ID, (server, player, p) -> server.onHeard(player, p.key(), p.distance(), p.ready()));
-        receive(Payloads.SetTuning.ID, (server, player, p) -> server.onTune(p.key(), p.tuning()));
-        receive(Payloads.OldSetTuning.ID, (server, player, p) -> server.onOldTune(p.key(), p.tuning()));
+        receive(Payloads.SetTuning.ID, (server, player, p) -> server.onTune(player, p.key(), p.tuning()));
+        receive(Payloads.OldSetTuning.ID, (server, player, p) -> server.onOldTune(player, p.key(), p.tuning()));
         receive(Payloads.Busy.ID, (server, player, p) -> server.onBusy(player, p.busy()));
         receive(Payloads.FindImports.ID, (server, player, p) -> server.onFindImports(player));
         receive(Payloads.RunImport.ID, (server, player, p) -> server.onImport(player, p.world(), p.clean()));

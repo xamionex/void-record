@@ -1,6 +1,6 @@
 {
   "voidrecord.do_over_sounds": "Do-over Sounds",
-  "voidrecord.do_over.not_yours": "Only %s can record this again. The host can change that in the options.",
+  "voidrecord.do_over.not_yours": "Only %s can change this or record it again. The host can change that in the options.",
   "voidrecord.search": "Search",
   "voidrecord.filter": "Show",
   "voidrecord.filter.recorded": "Recorded",
@@ -84,5 +84,5 @@
   "options.voidrecord.sounds_without_original": "Sounds Without an Original",
   "options.voidrecord.sounds_without_original.description": "Some sounds of the game are silent, so there is nothing to imitate. When on, the recorder opens for them too. They can always be recorded from the list of sounds.",
   "options.voidrecord.only_own_do_overs": "Only Do-over Your Own Sounds",
-  "options.voidrecord.only_own_do_overs.description": "Only the player who recorded a sound can record it again. When off, everyone can."
+  "options.voidrecord.only_own_do_overs.description": "Only the player who recorded a sound can record it again or change its Sound Settings. When off, everyone can."
 }
