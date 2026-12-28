@@ -20,7 +20,7 @@ public final class Payloads {
     private Payloads() {}
 
     /** The longest recording, and some room for the rest. */
-    public static final int MAX_BYTES = Take.MAX_BYTES + 1024;
+    public static final int MAX_BYTES = Take.MAX_BYTES + 4096;
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> id(String name) {
         return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, name));
@@ -87,12 +87,21 @@ public final class Payloads {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
-    /** Client -> server: here is my recording. */
+    /** Client -> server: here is my recording. Versions before 1.4.0 have the effects in it. */
     public record SubmitTake(Identifier key, float score, Take take) implements CustomPacketPayload {
         public static final Type<SubmitTake> ID = id("submit_take");
         public static final StreamCodec<RegistryFriendlyByteBuf, SubmitTake> CODEC = StreamCodec.ofMember(
                 (p, buf) -> { buf.writeIdentifier(p.key); buf.writeFloat(p.score); writeTake(buf, p.take); },
                 buf -> new SubmitTake(buf.readIdentifier(), buf.readFloat(), readTake(buf)));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Client -> server: here is my recording, and how to play it. Its effects aren't in it, so that they can be changed later. */
+    public record SubmitTuned(Identifier key, float score, Take take, Tuning tuning) implements CustomPacketPayload {
+        public static final Type<SubmitTuned> ID = id("submit_tuned");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SubmitTuned> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); buf.writeFloat(p.score); writeTake(buf, p.take); p.tuning.write(buf); },
+                buf -> new SubmitTuned(buf.readIdentifier(), buf.readFloat(), readTake(buf), Tuning.read(buf)));
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
@@ -195,7 +204,7 @@ public final class Payloads {
 
     /** Client -> server: play this recording differently. */
     public record SetTuning(Identifier key, Tuning tuning) implements CustomPacketPayload {
-        public static final Type<SetTuning> ID = id("set_tuning_2");
+        public static final Type<SetTuning> ID = id("set_tuning_3");
         public static final StreamCodec<RegistryFriendlyByteBuf, SetTuning> CODEC = StreamCodec.ofMember(
                 (p, buf) -> { buf.writeIdentifier(p.key); p.tuning.write(buf); },
                 buf -> new SetTuning(buf.readIdentifier(), Tuning.read(buf)));
@@ -204,7 +213,7 @@ public final class Payloads {
 
     /** Server -> client: how to play these recordings. All others are played as they are. */
     public record Tunings(Map<Identifier, Tuning> tunings) implements CustomPacketPayload {
-        public static final Type<Tunings> ID = id("tunings_2");
+        public static final Type<Tunings> ID = id("tunings_3");
         public static final StreamCodec<RegistryFriendlyByteBuf, Tunings> CODEC = StreamCodec.ofMember(
                 (p, buf) -> {
                     buf.writeVarInt(p.tunings.size());
@@ -218,27 +227,52 @@ public final class Payloads {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
+    /** Client -> server: the same for 1.3. */
+    public record SetTuning2(Identifier key, Tuning tuning) implements CustomPacketPayload {
+        public static final Type<SetTuning2> ID = id("set_tuning_2");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetTuning2> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); p.tuning.writeOld(buf, true); },
+                buf -> new SetTuning2(buf.readIdentifier(), Tuning.readOld(buf, true)));
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Server -> client: the same for 1.3. */
+    public record Tunings2(Map<Identifier, Tuning> tunings) implements CustomPacketPayload {
+        public static final Type<Tunings2> ID = id("tunings_2");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Tunings2> CODEC = StreamCodec.ofMember(
+                (p, buf) -> {
+                    buf.writeVarInt(p.tunings.size());
+                    p.tunings.forEach((key, tuning) -> { buf.writeIdentifier(key); tuning.writeOld(buf, true); });
+                },
+                buf -> {
+                    Map<Identifier, Tuning> tunings = new LinkedHashMap<>();
+                    for (int i = buf.readVarInt(); i > 0; i--) tunings.put(buf.readIdentifier(), Tuning.readOld(buf, true));
+                    return new Tunings2(tunings);
+                });
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
     /** Client -> server: the same for versions before 1.3.0. */
-    public record OldSetTuning(Identifier key, Tuning tuning) implements CustomPacketPayload {
-        public static final Type<OldSetTuning> ID = id("set_tuning");
-        public static final StreamCodec<RegistryFriendlyByteBuf, OldSetTuning> CODEC = StreamCodec.ofMember(
-                (p, buf) -> { buf.writeIdentifier(p.key); p.tuning.writeOld(buf); },
-                buf -> new OldSetTuning(buf.readIdentifier(), Tuning.readOld(buf)));
+    public record SetTuning1(Identifier key, Tuning tuning) implements CustomPacketPayload {
+        public static final Type<SetTuning1> ID = id("set_tuning");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetTuning1> CODEC = StreamCodec.ofMember(
+                (p, buf) -> { buf.writeIdentifier(p.key); p.tuning.writeOld(buf, false); },
+                buf -> new SetTuning1(buf.readIdentifier(), Tuning.readOld(buf, false)));
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
     /** Server -> client: the same for versions before 1.3.0. */
-    public record OldTunings(Map<Identifier, Tuning> tunings) implements CustomPacketPayload {
-        public static final Type<OldTunings> ID = id("tunings");
-        public static final StreamCodec<RegistryFriendlyByteBuf, OldTunings> CODEC = StreamCodec.ofMember(
+    public record Tunings1(Map<Identifier, Tuning> tunings) implements CustomPacketPayload {
+        public static final Type<Tunings1> ID = id("tunings");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Tunings1> CODEC = StreamCodec.ofMember(
                 (p, buf) -> {
                     buf.writeVarInt(p.tunings.size());
-                    p.tunings.forEach((key, tuning) -> { buf.writeIdentifier(key); tuning.writeOld(buf); });
+                    p.tunings.forEach((key, tuning) -> { buf.writeIdentifier(key); tuning.writeOld(buf, false); });
                 },
                 buf -> {
                     Map<Identifier, Tuning> tunings = new LinkedHashMap<>();
-                    for (int i = buf.readVarInt(); i > 0; i--) tunings.put(buf.readIdentifier(), Tuning.readOld(buf));
-                    return new OldTunings(tunings);
+                    for (int i = buf.readVarInt(); i > 0; i--) tunings.put(buf.readIdentifier(), Tuning.readOld(buf, false));
+                    return new Tunings1(tunings);
                 });
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }

@@ -61,12 +61,15 @@ public final class ClientTakes {
     /** Does this always play at the pitch it was recorded at? */
     public static boolean isSteady(SoundInstance instance) { return hasArrived(instance.getIdentifier()) && tuning(instance.getIdentifier()).steady(); }
 
-    static boolean canBeSteady() { return ClientPlayNetworking.canSend(Payloads.SetTuning.ID); }
+    /** Servers before 1.4.0 can't keep the effects of a recording. */
+    static boolean canHaveEffects() { return ClientPlayNetworking.canSend(Payloads.SetTuning.ID); }
+
+    static boolean canBeSteady() { return canHaveEffects() || ClientPlayNetworking.canSend(Payloads.SetTuning2.ID); }
 
     /** For everyone. */
     static void change(Identifier key, Tuning tuning) {
-        if (canBeSteady()) ClientPlayNetworking.send(new Payloads.SetTuning(key, tuning));
-        else ClientPlayNetworking.send(new Payloads.OldSetTuning(key, tuning));
+        if (canHaveEffects()) ClientPlayNetworking.send(new Payloads.SetTuning(key, tuning));
+        else if (canBeSteady()) ClientPlayNetworking.send(new Payloads.SetTuning2(key, tuning));
         // some screens pause the game, so the answer of the server may take a while
         tune(key, tuning);
     }

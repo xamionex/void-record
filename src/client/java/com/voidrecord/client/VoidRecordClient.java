@@ -22,7 +22,8 @@ public class VoidRecordClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Payloads.PlayerBusy.ID, (p, ctx) -> BusyPlayers.accept(p));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Known.ID, (p, ctx) -> ClientTakes.know(p.voices()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.SyncTake.ID, (p, ctx) -> ClientTakes.accept(p.key(), p.voice(), p.take()));
-        ClientPlayNetworking.registerGlobalReceiver(Payloads.OldTunings.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.Tunings1.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.Tunings2.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Tunings.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.OpenRecorder.ID, (p, ctx) -> Hearing.onOpen(p.key()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Imports.ID, (p, ctx) -> {

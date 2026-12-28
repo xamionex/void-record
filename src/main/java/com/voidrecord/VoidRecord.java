@@ -1,6 +1,7 @@
 package com.voidrecord;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.voidrecord.audio.Tuning;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -42,7 +43,8 @@ public class VoidRecord implements ModInitializer {
         toClient.register(Payloads.Known.ID, Payloads.Known.CODEC);
         toClient.register(Payloads.SyncTake.ID, Payloads.SyncTake.CODEC);
         toClient.register(Payloads.Tunings.ID, Payloads.Tunings.CODEC);
-        toClient.register(Payloads.OldTunings.ID, Payloads.OldTunings.CODEC);
+        toClient.register(Payloads.Tunings2.ID, Payloads.Tunings2.CODEC);
+        toClient.register(Payloads.Tunings1.ID, Payloads.Tunings1.CODEC);
         toClient.register(Payloads.OpenRecorder.ID, Payloads.OpenRecorder.CODEC);
         toClient.register(Payloads.Imports.ID, Payloads.Imports.CODEC);
         toClient.register(Payloads.ImportDone.ID, Payloads.ImportDone.CODEC);
@@ -52,7 +54,9 @@ public class VoidRecord implements ModInitializer {
         toServer.register(Payloads.CancelRecord.ID, Payloads.CancelRecord.CODEC);
         toServer.register(Payloads.Heard.ID, Payloads.Heard.CODEC);
         toServer.register(Payloads.SetTuning.ID, Payloads.SetTuning.CODEC);
-        toServer.register(Payloads.OldSetTuning.ID, Payloads.OldSetTuning.CODEC);
+        toServer.register(Payloads.SetTuning2.ID, Payloads.SetTuning2.CODEC);
+        toServer.register(Payloads.SetTuning1.ID, Payloads.SetTuning1.CODEC);
+        toServer.registerLarge(Payloads.SubmitTuned.ID, Payloads.SubmitTuned.CODEC, Payloads.MAX_BYTES);
         toServer.register(Payloads.Busy.ID, Payloads.Busy.CODEC);
         toServer.register(Payloads.SetOption.ID, Payloads.SetOption.CODEC);
         toServer.register(Payloads.FindImports.ID, Payloads.FindImports.CODEC);
@@ -73,14 +77,16 @@ public class VoidRecord implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> recordServer == null || recordServer.onDamage(entity, source));
 
         receive(Payloads.RequestRecord.ID, (server, player, p) -> server.onRequest(player, p.key(), p.doOver()));
-        receive(Payloads.SubmitTake.ID, (server, player, p) -> server.onSubmit(player, p.key(), p.score(), p.take()));
+        receive(Payloads.SubmitTake.ID, (server, player, p) -> server.onSubmit(player, p.key(), p.score(), p.take(), Tuning.NONE));
+        receive(Payloads.SubmitTuned.ID, (server, player, p) -> server.onSubmit(player, p.key(), p.score(), p.take(), p.tuning()));
         receive(Payloads.CancelRecord.ID, (server, player, p) -> server.onCancel(player, p.key()));
         receive(Payloads.SetOption.ID, (server, player, p) -> {
             if (server.canChangeOptions(player)) server.setOption(p.option(), p.value());
         });
         receive(Payloads.Heard.ID, (server, player, p) -> server.onHeard(player, p.key(), p.distance(), p.ready()));
         receive(Payloads.SetTuning.ID, (server, player, p) -> server.onTune(player, p.key(), p.tuning()));
-        receive(Payloads.OldSetTuning.ID, (server, player, p) -> server.onOldTune(player, p.key(), p.tuning()));
+        receive(Payloads.SetTuning2.ID, (server, player, p) -> server.onOldTune(player, p.key(), p.tuning().effects(), p.tuning().steady()));
+        receive(Payloads.SetTuning1.ID, (server, player, p) -> server.onOldTune(player, p.key(), p.tuning().effects(), null));
         receive(Payloads.Busy.ID, (server, player, p) -> server.onBusy(player, p.busy()));
         receive(Payloads.FindImports.ID, (server, player, p) -> server.onFindImports(player));
         receive(Payloads.RunImport.ID, (server, player, p) -> server.onImport(player, p.world(), p.clean()));

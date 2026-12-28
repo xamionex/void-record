@@ -1,5 +1,6 @@
 package com.voidrecord;
 
+import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import com.voidrecord.audio.Wav;
@@ -126,18 +127,23 @@ final class Storage {
         return known;
     }
 
-    /** Only those that aren't played as they were recorded. */
+    /** Only those that aren't played as they were recorded. Versions before 1.4.0 had them in another file. */
     Map<Identifier, Tuning> loadTunings() {
+        Path file = dir.resolve("effects.txt"), old = dir.resolve("tunings.txt");
+        return Files.exists(file) ? loadTunings(file, false) : loadTunings(old, true);
+    }
+
+    private static Map<Identifier, Tuning> loadTunings(Path file, boolean old) {
         Map<Identifier, Tuning> out = new LinkedHashMap<>();
-        Path file = dir.resolve("tunings.txt");
         if (!Files.exists(file)) return out;
         try {
             for (String line : Files.readAllLines(file)) {
-                String[] parts = line.split("\t");
-                Identifier key = parts.length == 3 || parts.length == 4 ? Identifier.tryParse(parts[0]) : null;
+                String[] parts = line.split("\t", -1);
+                Identifier key = parts.length >= 3 ? Identifier.tryParse(parts[0]) : null;
                 if (key == null) continue;
                 try {
-                    out.put(key, new Tuning(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), parts.length == 4 && parts[3].equals("steady")));
+                    out.put(key, old ? Tuning.old(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), parts.length > 3 && parts[3].equals("steady"))
+                            : new Tuning(Effects.parse(parts[2]), parts[1].equals("steady")));
                 } catch (NumberFormatException ignored) {}
             }
         } catch (IOException e) {
@@ -148,10 +154,10 @@ final class Storage {
 
     void saveTunings(Map<Identifier, Tuning> tunings) {
         List<String> lines = new ArrayList<>();
-        tunings.forEach((key, t) -> lines.add(key + "\t" + t.pitch() + "\t" + t.volume() + (t.steady() ? "\tsteady" : "")));
+        tunings.forEach((key, t) -> lines.add(key + "\t" + (t.steady() ? "steady" : "normal") + "\t" + t.effects()));
         try {
             Files.createDirectories(dir);
-            Files.write(dir.resolve("tunings.txt"), lines);
+            Files.write(dir.resolve("effects.txt"), lines);
         } catch (IOException e) {
             VoidRecord.LOGGER.error("Could not save the sound settings", e);
         }

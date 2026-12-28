@@ -2,47 +2,43 @@ package com.voidrecord.audio;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * How a finished recording is played. The recording itself stays the same, so this can be changed any number of times.
- * @param pitch in semitones, which also makes it shorter or longer, like a tape
- * @param volume in percent of the recording
  * @param steady always at the same pitch. The game makes most sounds a bit higher or lower every time, and babies much higher.
  */
-public record Tuning(int pitch, int volume, boolean steady) {
-    public static final Tuning NONE = new Tuning(0, 100, false);
+public record Tuning(Effects effects, boolean steady) {
+    public static final Tuning NONE = new Tuning(Effects.NONE, false);
 
-    public static final int MAX_PITCH = 12, MIN_VOLUME = 10, MAX_VOLUME = 200;
-
-    /** Players send these, so they can't be trusted. */
-    public Tuning {
-        pitch = Math.clamp(pitch, -MAX_PITCH, MAX_PITCH);
-        volume = Math.clamp(volume, MIN_VOLUME, MAX_VOLUME);
+    /** Before 1.4.0 there was only a pitch and a volume, and the effects were part of the recording. */
+    public static Tuning old(int pitch, int volume, boolean steady) {
+        List<Effect> list = new ArrayList<>();
+        if (pitch != 0) list.add(Effect.of("TAPE", List.of(pitch)));
+        if (volume != 100) list.add(Effect.of("VOLUME", List.of(volume)));
+        return new Tuning(new Effects(list), steady);
     }
 
-    public Tuning(int pitch, int volume) { this(pitch, volume, false); }
+    public Tuning withEffects(Effects effects) { return new Tuning(effects, steady); }
+    public Tuning withSteady(boolean steady) { return new Tuning(effects, steady); }
 
-    public Tuning withPitch(int pitch) { return new Tuning(pitch, volume, steady); }
-    public Tuning withVolume(int volume) { return new Tuning(pitch, volume, steady); }
-    public Tuning withSteady(boolean steady) { return new Tuning(pitch, volume, steady); }
-
-    /** The pitch and volume are part of the samples, but not whether it's steady. */
-    public Pcm apply(Pcm in) {
-        Pcm out = pitch == 0 || in.samples().length == 0 ? in : new Pcm(in.rate(), Pcm.stretch(in.samples(), Math.pow(2, pitch / 12.0)));
-        return volume == 100 ? out : Cleaner.normalize(out, Cleaner.level(out) * volume / 100);
-    }
-
-    /** The way that versions before 1.3.0 know, without steady. */
-    public void writeOld(RegistryFriendlyByteBuf buf) {
-        buf.writeVarInt(pitch);
-        buf.writeVarInt(volume);
-    }
-
-    public static Tuning readOld(RegistryFriendlyByteBuf buf) { return new Tuning(buf.readVarInt(), buf.readVarInt()); }
+    /** The effects are part of the samples, but not whether it's steady. */
+    public Pcm apply(Pcm in) { return effects.isEmpty() ? in : Cleaner.normalize(effects.apply(in), Cleaner.level(in) * effects.volume()); }
 
     public void write(RegistryFriendlyByteBuf buf) {
-        writeOld(buf);
+        effects.write(buf);
         buf.writeBoolean(steady);
     }
 
-    public static Tuning read(RegistryFriendlyByteBuf buf) { return readOld(buf).withSteady(buf.readBoolean()); }
+    public static Tuning read(RegistryFriendlyByteBuf buf) { return new Tuning(Effects.read(buf), buf.readBoolean()); }
+
+    /** For versions before 1.4.0. They get recordings with the effects in them, so there's no pitch and volume to change. */
+    public void writeOld(RegistryFriendlyByteBuf buf, boolean withSteady) {
+        buf.writeVarInt(0);
+        buf.writeVarInt(100);
+        if (withSteady) buf.writeBoolean(steady);
+    }
+
+    public static Tuning readOld(RegistryFriendlyByteBuf buf, boolean withSteady) { return old(buf.readVarInt(), buf.readVarInt(), withSteady && buf.readBoolean()); }
 }

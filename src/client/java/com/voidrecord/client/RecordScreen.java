@@ -26,8 +26,11 @@ public class RecordScreen extends Screen {
     private static final Component HINT = Component.literal("O = play original  |  R = record  |  P = play yours");
     private static final int COUNTDOWN = 3;
 
-    /** @param sound null if there was nothing to hear */
-    private record Result(Pcm sound, float score, int variant) {}
+    /**
+     * @param sound null if there was nothing to hear
+     * @param plain without the effects, which are saved separately
+     */
+    private record Result(Pcm sound, Pcm plain, Effects effects, float score, int variant) {}
 
     private final Identifier key;
     private final boolean fromList;
@@ -49,7 +52,7 @@ public class RecordScreen extends Screen {
     private boolean narrow;
     /** Is there room for the effects next to everything else? In small windows they take the place of the original while they're open. */
     private boolean roomy, effectsOpen;
-    private final EffectsPanel panel = new EffectsPanel(list -> setEffects(new Effects(list)));
+    private final EffectsPanel panel = new EffectsPanel(List.of(), list -> setEffects(new Effects(list)));
     private int middle, half, leftX, rightX, waveY, waveH;
     private Button playButton, variantButton, playTakeButton, recordButton, completeButton;
     private float[] originalWave, takeWave;
@@ -158,7 +161,7 @@ public class RecordScreen extends Screen {
     }
 
     private void playTake() {
-        if (result != null && result.sound != null) Playback.play(result.sound);
+        if (result != null && result.sound != null) Playback.play(result.sound, steady ? 1 : GamePitch.next(key));
     }
 
     private void setEffects(Effects changed) {
@@ -220,7 +223,7 @@ public class RecordScreen extends Screen {
 
     private static Result calculate(Pcm input, Effects effects, List<Pcm> originals, Cleaner.Mode mode) {
         Pcm clean = Cleaner.clean(input, mode);
-        if (clean == null) return new Result(null, 0, 0);
+        if (clean == null) return new Result(null, null, effects, 0, 0);
         Pcm changed = effects.apply(clean).limit(Take.MAX_SECONDS);
         float best = -1;
         int variant = 0;
@@ -234,7 +237,10 @@ public class RecordScreen extends Screen {
         // about as loud as the original, but very quiet ones would only be noise
         float level = originals.isEmpty() ? 0.12f : Math.clamp(Cleaner.level(originals.get(variant)), 0.05f, 0.25f);
         // the same number that's on the screen decides
-        return new Result(Cleaner.normalize(changed, level * effects.volume()), originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
+        Pcm plain = Cleaner.normalize(clean, level);
+        // from exactly what gets saved, so that it can't sound different later
+        Pcm sound = new Tuning(effects, false).apply(Take.of(plain).toPcm());
+        return new Result(sound, plain, effects, originals.isEmpty() ? 100 : Math.round(best * 10) / 10f, variant);
     }
 
     // ------------------------------------------------------------------ closing
@@ -242,11 +248,15 @@ public class RecordScreen extends Screen {
     private void complete() {
         if (!isComplete()) return;
         closed = true;
-        Take take = Take.of(result.sound);
-        ClientPlayNetworking.send(new Payloads.SubmitTake(key, result.score, take));
+        // older servers get the effects as a part of the sound
+        boolean separate = ClientTakes.canHaveEffects();
+        Take take = Take.of(separate ? result.plain : result.sound);
+        Tuning tuning = new Tuning(separate ? result.effects : Effects.NONE, steady);
+        ClientPlayNetworking.send(separate ? new Payloads.SubmitTuned(key, result.score, take, tuning) : new Payloads.SubmitTake(key, result.score, take));
         // the list pauses the game, so the answer of the server may take a while
         ClientTakes.accept(key, new Voice(minecraft.player.getName().getString(), required() > 0 ? result.score : Voice.UNSCORED), take);
-        if (steady) ClientTakes.change(key, Tuning.NONE.withSteady(true));
+        if (separate) ClientTakes.tune(key, tuning);
+        else if (steady) ClientTakes.change(key, tuning);
         Hearing.onClosed(key, true);
         leave();
     }

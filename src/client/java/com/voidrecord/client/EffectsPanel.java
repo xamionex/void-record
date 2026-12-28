@@ -1,6 +1,7 @@
 package com.voidrecord.client;
 
 import com.voidrecord.audio.Effect;
+import com.voidrecord.audio.Effects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -30,7 +31,18 @@ final class EffectsPanel {
     private Button newButton, deleteButton;
     private Rows rows;
 
-    EffectsPanel(Consumer<List<Effect>> change) { this.change = change; }
+    EffectsPanel(List<Effect> effects, Consumer<List<Effect>> change) {
+        this.change = change;
+        set(effects);
+    }
+
+    /** Only shows up after the next show(). */
+    void set(List<Effect> list) {
+        effects.clear();
+        effects.addAll(list);
+        selected = effects.size() - 1;
+        picking = false;
+    }
 
     void show(int x, int y, int width, int bottom, Consumer<AbstractWidget> add) {
         if (rows != null) scroll = rows.scrollAmount();
@@ -53,7 +65,7 @@ final class EffectsPanel {
     private void refresh() {
         if (rows == null) return;
         newButton.setMessage(Component.literal(picking ? "Cancel" : "New Effect"));
-        newButton.active = enabled;
+        newButton.active = enabled && (picking || effects.size() < Effects.MAX);
         deleteButton.active = enabled && !picking && selected >= 0;
         for (Row row : rows.children()) for (AbstractWidget w : row.widgets) w.active = enabled;
     }

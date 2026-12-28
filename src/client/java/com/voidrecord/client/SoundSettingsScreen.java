@@ -1,10 +1,9 @@
 package com.voidrecord.client;
 
 import com.voidrecord.SoundKeys;
+import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
-import com.voidrecord.net.Payloads;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,13 +12,17 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Changes the pitch and volume of a finished recording, and whether the game does that too. */
+import java.util.List;
+
+/** Changes the effects of a finished recording, and whether the game changes its pitch too. */
 public class SoundSettingsScreen extends Screen {
-    private static final int WIDTH = 204, HALF = 100;
+    private static final int WIDTH = 204, HALF = 100, TITLE = 32, BUTTONS = 76;
 
     private final Screen parent;
     private final Identifier key;
+    private final EffectsPanel panel;
     private Tuning tuning;
+    private int top;
 
     /** @param parent where the list of sounds goes back to */
     SoundSettingsScreen(Screen parent, Identifier key) {
@@ -27,28 +30,31 @@ public class SoundSettingsScreen extends Screen {
         this.parent = parent;
         this.key = key;
         this.tuning = ClientTakes.tuning(key);
+        this.panel = new EffectsPanel(tuning.effects().list(), list -> tuning = tuning.withEffects(new Effects(list)));
     }
 
-    static boolean isAvailable(Identifier key) { return ClientTakes.take(key) != null && (ClientTakes.canBeSteady() || ClientPlayNetworking.canSend(Payloads.OldSetTuning.ID)); }
+    static boolean isAvailable(Identifier key) { return ClientTakes.take(key) != null && ClientTakes.canHaveEffects(); }
 
     @Override
     protected void init() {
-        int x = (width - WIDTH) / 2, right = x + WIDTH - HALF, y = height / 2 - 50;
-        addRenderableWidget(EffectSlider.pitch(x, y, WIDTH, tuning.pitch(), v -> tuning = tuning.withPitch(v)));
-        addRenderableWidget(EffectSlider.volume(x, y + 20, WIDTH, tuning.volume(), "100% is as loud as it was recorded.", v -> tuning = tuning.withVolume(v)));
-        addRenderableWidget(new GameEffectsButton(x, y + 40, WIDTH, () -> tuning.steady(), v -> tuning = tuning.withSteady(v)));
-        addRenderableWidget(Button.builder(Component.literal("Play"), b -> play()).bounds(x, y + 60, HALF, 20).build());
+        int x = (width - WIDTH) / 2, right = x + WIDTH - HALF, space = height - TITLE - BUTTONS, size = Math.min(space, 240);
+        top = TITLE + (space - size) / 2;
+        int y = top + size + 6;
+        panel.show(x, top, WIDTH, top + size, this::addRenderableWidget);
+        addRenderableWidget(new GameEffectsButton(x, y, WIDTH, () -> tuning.steady(), v -> tuning = tuning.withSteady(v)));
+        addRenderableWidget(Button.builder(Component.literal("Play"), b -> play()).bounds(x, y + 20, HALF, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
             tuning = Tuning.NONE;
-            rebuildWidgets(); // puts the sliders back
-        }).bounds(right, y + 60, HALF, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> done()).bounds(x, y + 92, HALF, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(right, y + 92, HALF, 20).build());
+            panel.set(List.of());
+            rebuildWidgets();
+        }).bounds(right, y + 20, HALF, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> done()).bounds(x, y + 44, HALF, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(right, y + 44, HALF, 20).build());
     }
 
     private void play() {
         Take take = ClientTakes.take(key);
-        if (take != null) Playback.play(tuning.apply(take.toPcm()));
+        if (take != null) Playback.play(key, take, tuning);
     }
 
     private void done() {
@@ -59,7 +65,7 @@ public class SoundSettingsScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx) {
         super.extractRenderState(ctx);
-        int y = height / 2 - 82;
+        int y = top - 26;
         ctx.centeredText(font, title.copy().append(": ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW)), width / 2, y, 0xFFFFFFFF);
         ctx.centeredText(font, Component.translatable("voidrecord.sound_settings.everyone").withStyle(ChatFormatting.GRAY), width / 2, y + 12, 0xFFFFFFFF);
     }

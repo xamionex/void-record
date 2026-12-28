@@ -6,6 +6,7 @@ import com.voidrecord.audio.Pcm;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -21,6 +22,7 @@ import org.lwjgl.BufferUtils;
 import javax.sound.sampled.AudioFormat;
 import java.nio.ByteBuffer;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -40,7 +42,7 @@ public final class Playback {
     static Identifier add(Take take, Tuning tuning) {
         Identifier file = newFile("take");
         FILES.put(file, () -> {
-            if (tuning.equals(Tuning.NONE)) return new Samples(take.rate(), take.decode());
+            if (tuning.effects().isEmpty()) return new Samples(take.rate(), take.decode());
             Pcm pcm = tuning.apply(take.toPcm());
             return new Samples(pcm.rate(), pcm.toShorts());
         });
@@ -102,11 +104,13 @@ public final class Playback {
         private final Pcm pcm;
         private final Identifier file;
         private final long start = Util.getMillis();
+        private final float speed;
 
-        Preview(Pcm pcm) {
-            super(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "preview"), SoundSource.MASTER, 1, 1, SoundInstance.createUnseededRandom(),
+        Preview(Pcm pcm, float pitch) {
+            super(Identifier.fromNamespaceAndPath(VoidRecord.MOD_ID, "preview"), SoundSource.MASTER, 1, pitch, SoundInstance.createUnseededRandom(),
                     false, 0, Attenuation.NONE, 0, 0, 0, true);
             this.pcm = pcm;
+            this.speed = pitch;
             this.file = newFile("preview");
         }
 
@@ -134,9 +138,21 @@ public final class Playback {
         if (muting && (playing == null || position(playing.pcm) < 0)) setMuting(false);
     }
 
-    static void play(Pcm pcm) {
+    static void play(Pcm pcm) { play(pcm, 1); }
+
+    /** The way it sounds in the game. Many effects take a moment, so this happens on another thread. */
+    static void play(Identifier key, Take take, Tuning tuning) {
+        Minecraft client = Minecraft.getInstance();
+        Screen screen = client.gui.screen();
+        CompletableFuture.supplyAsync(() -> tuning.apply(take.toPcm()), Util.backgroundExecutor()).thenAcceptAsync(pcm -> {
+            if (client.gui.screen() == screen) play(pcm, tuning.steady() ? 1 : GamePitch.next(key));
+        }, client);
+    }
+
+    /** @param pitch also makes it faster or slower, like in the game */
+    static void play(Pcm pcm, float pitch) {
         stop();
-        playing = new Preview(pcm);
+        playing = new Preview(pcm, pitch);
         short[] data = pcm.toShorts();
         FILES.put(playing.file, () -> new Samples(pcm.rate(), data));
         setMuting(true);
@@ -154,7 +170,7 @@ public final class Playback {
     /** How many seconds of this sound have played, or -1 if it isn't playing. */
     static float position(Pcm pcm) {
         if (playing == null || playing.pcm != pcm) return -1;
-        float seconds = (Util.getMillis() - playing.start) / 1000f;
+        float seconds = (Util.getMillis() - playing.start) / 1000f * playing.speed;
         return seconds < pcm.seconds() ? seconds : -1;
     }
 }

@@ -23,7 +23,7 @@ public record Effect(Kind kind, List<Integer> values) {
                 semitones("Pitch", 7)),
         /** The samples stay the same here, see Effects.volume(). */
         VOLUME("Volume", "Louder or quieter than the original. It doesn't change your score.", (in, rate, v) -> in.clone(),
-                new Setting("Volume", 10, 300, 10, 150, "%")),
+                new Setting("Volume", 10, 300, 5, 150, "%")),
         ECHO("Echo", "Repeats it, quieter every time.", (in, rate, v) -> Filters.echo(in, rate * v[0] / 1000, v[1] / 100f, v[2]),
                 new Setting("Delay", 50, 800, 10, 170, " ms"), percent("Volume", 45), new Setting("Repeats", 1, 8, 1, 3, "")),
         REVERB("Cave", "Sounds like a large room.", (in, rate, v) -> Filters.reverb(in, rate, v[0] / 100f, v[1] / 100f),
@@ -48,6 +48,7 @@ public record Effect(Kind kind, List<Integer> values) {
         SLIDE("Slide", "The pitch changes from start to end.", (in, rate, v) -> Filters.slide(in, v[0], v[1]), semitones("Start", 7), semitones("End", -7)),
         SPEED("Speed", "Faster or slower, with the same pitch.", (in, rate, v) -> Filters.stretchTime(in, rate, 100.0 / v[0]),
                 new Setting("Speed", 40, 300, 10, 150, "%")),
+        TAPE("Tape", "Higher is also shorter, and lower is longer.", (in, rate, v) -> Filters.tape(in, v[0]), semitones("Pitch", 5)),
         STUTTER("Stutter", "Gets stuck at the start.", (in, rate, v) -> Filters.stutter(in, rate, rate * v[0] / 1000, v[1]),
                 new Setting("Length", 30, 400, 10, 100, " ms"), new Setting("Repeats", 1, 10, 1, 3, "")),
         REPEAT("Repeat", "Plays it several times.", (in, rate, v) -> Filters.repeat(in, rate, v[0], rate * v[1] / 1000),
@@ -65,6 +66,18 @@ public record Effect(Kind kind, List<Integer> values) {
             this.filter = filter;
             this.settings = List.of(settings);
         }
+    }
+
+    /** Nobody knows where these come from, so they can't be trusted. @return null if a newer version made it */
+    public static Effect of(String kind, List<Integer> values) {
+        for (Kind k : Kind.values()) {
+            if (!k.name().equals(kind)) continue;
+            Effect effect = of(k);
+            for (int i = 0; i < Math.min(values.size(), k.settings.size()); i++)
+                effect = effect.with(i, Math.clamp(values.get(i), k.settings.get(i).min, k.settings.get(i).max));
+            return effect;
+        }
+        return null;
     }
 
     public static Effect of(Kind kind) { return new Effect(kind, kind.settings.stream().map(Setting::byDefault).toList()); }

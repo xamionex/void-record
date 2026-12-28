@@ -15,7 +15,7 @@
   "voidrecord.nothing_found": "Nothing found.",
   "voidrecord.sound_settings": "Sound Settings",
   "voidrecord.sound_settings.short": "Settings",
-  "voidrecord.sound_settings.description": "Changes the pitch and volume of this recording, and turns game effects on or off.",
+  "voidrecord.sound_settings.description": "Changes the effects of this recording, and turns game effects on or off.",
   "voidrecord.sound_settings.unrecorded": "Record it first.",
   "voidrecord.sound_settings.everyone": "Everyone in this world will hear it like this.",
   "voidrecord.game_effects.on": "Game Effects: ON",

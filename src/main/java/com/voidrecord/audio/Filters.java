@@ -191,6 +191,8 @@ final class Filters {
         return out;
     }
 
+    static float[] tape(float[] in, int pitch) { return Pcm.stretch(in, Math.pow(2, pitch / 12.0)); }
+
     static float[] slide(float[] in, int start, int end) {
         float[] out = new float[in.length * 2 + 1]; // an octave lower is twice as long
         int length = 0;

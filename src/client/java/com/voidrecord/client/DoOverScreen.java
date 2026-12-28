@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** All sounds of this world, for listening to them and recording them again. */
 public class DoOverScreen extends Screen {
@@ -26,7 +27,7 @@ public class DoOverScreen extends Screen {
 
     /** These stay the same after recording something. */
     private static Filter filter = Filter.RECORDED;
-    private static Sort sort = Sort.NAME;
+    private static Sort sort = Sort.NEWEST;
     private static String search = "";
     private static double scrolled;
 
@@ -159,17 +160,19 @@ public class DoOverScreen extends Screen {
             settings = Button.builder(Component.translatable(narrow ? "voidrecord.sound_settings.short" : "voidrecord.sound_settings"), b -> minecraft.gui.setScreen(new SoundSettingsScreen(parent, key)))
                     .size(narrow ? 50 : 84, 20).build();
             settings.active = canChange && SoundSettingsScreen.isAvailable(key);
-            settings.setTooltip(Tooltip.create((!canChange ? notYours.copy() : Component.translatable(voice == null ? "voidrecord.sound_settings.unrecorded" : "voidrecord.sound_settings.description")).append(tuned(key))));
+            String about = voice == null ? "voidrecord.sound_settings.unrecorded" : ClientTakes.canHaveEffects() ? "voidrecord.sound_settings.description" : "voidrecord.game_effects.unavailable";
+            settings.setTooltip(Tooltip.create((!canChange ? notYours.copy() : Component.translatable(about)).append(tuned(key))));
         }
 
         private static String tuned(Identifier key) {
             Tuning t = ClientTakes.tuning(key);
-            return t.equals(Tuning.NONE) ? "" : " Pitch: " + EffectSlider.signed(t.pitch()) + ", volume: " + t.volume() + "%." + (t.steady() ? " Without game effects." : "");
+            String effects = t.effects().list().stream().map(e -> e.kind().title).collect(Collectors.joining(", "));
+            return (effects.isEmpty() ? "" : " Effects: " + effects + ".") + (t.steady() ? " Without game effects." : "");
         }
 
         private static void play(Identifier key) {
             if (ClientTakes.take(key) != null) {
-                Playback.play(ClientTakes.tuning(key).apply(ClientTakes.take(key).toPcm()));
+                Playback.play(key, ClientTakes.take(key), ClientTakes.tuning(key));
                 return;
             }
             Screen screen = Minecraft.getInstance().gui.screen();

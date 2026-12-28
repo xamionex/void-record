@@ -1,5 +1,7 @@
 package com.voidrecord;
 
+import com.voidrecord.audio.Effect;
+import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import com.voidrecord.net.Payloads;
@@ -31,6 +33,8 @@ public final class RecordServer {
     /** The newest ones are last, which players use to sort them. */
     private final Map<Identifier, Voice> voices = new LinkedHashMap<>();
     private final Map<Identifier, Tuning> tunings = new LinkedHashMap<>();
+    /** See finished(). */
+    private final Map<Identifier, Take> finished = new HashMap<>();
     /** What every player has the recorder open for. Nobody else can record that at the same time. */
     private final Map<UUID, Identifier> active = new HashMap<>();
     private final Contest contest = new Contest();
@@ -119,9 +123,7 @@ public final class RecordServer {
             for (int bytes = 0; queue != null && !queue.isEmpty() && bytes < BYTES_PER_TICK; ) {
                 Identifier key = queue.poll();
                 bytes += takes.get(key).data().length;
-                send(player, new Payloads.SyncTake(key, voices.get(key), takes.get(key)));
-                // new recordings are played as they are at first, and imported ones can have settings already
-                if (tunings.containsKey(key)) sendTunings(player, Map.of(key, tunings.get(key)));
+                sendTake(player, key);
             }
         }
         unsent.values().removeIf(Deque::isEmpty);
@@ -220,55 +222,87 @@ public final class RecordServer {
         send(player, new Payloads.OpenRecorder(key));
     }
 
-    public void onSubmit(ServerPlayer player, Identifier key, float score, Take take) {
+    public void onSubmit(ServerPlayer player, Identifier key, float score, Take take, Tuning tuning) {
         if (!key.equals(active.get(player.getUUID()))) return; // not yours to record
         active.remove(player.getUUID());
         int required = get(RecordOption.REQUIRED_MATCH);
         if (!take.isValid() || !Float.isFinite(score) || required > 0 && score < required) return;
         String name = player.getName().getString();
-        put(key, new Voice(name, required > 0 ? Math.clamp(score, 0, 100) : Voice.UNSCORED), take);
+        put(key, new Voice(name, required > 0 ? Math.clamp(score, 0, 100) : Voice.UNSCORED), take, tuning);
         server.getPlayerList().broadcastSystemMessage(Component.literal(name + " recorded ").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.GOLD))
                 .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), false);
     }
 
-    private void put(Identifier key, Voice voice, Take take) {
+    private void put(Identifier key, Voice voice, Take take, Tuning tuning) {
         // so that it's the last one again
         takes.remove(key);
         voices.remove(key);
         takes.put(key, take);
         voices.put(key, voice);
         storage.save(key, voice, take);
+        saveTuning(key, tuning);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Deque<Identifier> queue = unsent.get(p.getUUID());
             if (queue != null) queue.remove(key);
-            send(p, new Payloads.SyncTake(key, voice, take));
+            sendTake(p, key);
         }
-        setTuning(key, Tuning.NONE);
+    }
+
+    private Tuning tuning(Identifier key) { return tunings.getOrDefault(key, Tuning.NONE); }
+
+    private void saveTuning(Identifier key, Tuning tuning) {
+        finished.remove(key);
+        if (tuning.equals(tuning(key))) return;
+        if (tuning.equals(Tuning.NONE)) tunings.remove(key);
+        else tunings.put(key, tuning);
+        storage.saveTunings(tunings);
     }
 
     /** The same players can do this who can record it again. */
     public void onTune(ServerPlayer player, Identifier key, Tuning tuning) {
         if (!takes.containsKey(key)) return;
-        if (canChange(player, key)) setTuning(key, tuning);
-        else sendTunings(player, Map.of(key, tunings.getOrDefault(key, Tuning.NONE))); // their game has changed it already
+        if (!canChange(player, key)) {
+            sendTuning(player, key); // their game has changed it already
+            return;
+        }
+        if (tuning.equals(tuning(key))) return;
+        saveTuning(key, tuning);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendTuning(p, key);
     }
 
-    /** From a version that doesn't know about steady ones, so that stays as it is. */
-    public void onOldTune(ServerPlayer player, Identifier key, Tuning tuning) { onTune(player, key, tuning.withSteady(tunings.getOrDefault(key, Tuning.NONE).steady())); }
-
-    private void setTuning(Identifier key, Tuning tuning) {
-        if (tuning.equals(tunings.getOrDefault(key, Tuning.NONE))) return;
-        if (tuning.equals(Tuning.NONE)) tunings.remove(key);
-        else tunings.put(key, tuning);
-        storage.saveTunings(tunings);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) sendTunings(p, Map.of(key, tuning));
+    /**
+     * From a version before 1.4.0, where the effects seem to be part of the recording. So these come after them.
+     * @param steady null if that version doesn't know about it
+     */
+    public void onOldTune(ServerPlayer player, Identifier key, Effects more, Boolean steady) {
+        List<Effect> list = new ArrayList<>(tuning(key).effects().list());
+        list.addAll(more.list());
+        onTune(player, key, new Tuning(new Effects(list), steady == null ? tuning(key).steady() : steady));
     }
 
-    /** Older versions of the mod only know the old message, or none at all. */
+    /** With its effects, for players with a version that can't do that. */
+    private Take finished(Identifier key) {
+        return tuning(key).effects().isEmpty() ? takes.get(key) : finished.computeIfAbsent(key, k -> Take.of(tuning(k).apply(takes.get(k).toPcm())));
+    }
+
+    private static boolean knowsEffects(ServerPlayer player) { return ServerPlayNetworking.canSend(player, Payloads.Tunings.ID); }
+
+    /** How to play it always comes after it, also if it has no effects, because the recording before it could have had some. */
+    private void sendTake(ServerPlayer to, Identifier key) {
+        send(to, new Payloads.SyncTake(key, voices.get(key), knowsEffects(to) ? takes.get(key) : finished(key)));
+        sendTunings(to, Map.of(key, tuning(key)));
+    }
+
+    private void sendTuning(ServerPlayer to, Identifier key) {
+        if (knowsEffects(to)) sendTunings(to, Map.of(key, tuning(key)));
+        else sendTake(to, key);
+    }
+
+    /** Versions before 1.3.0 would do nothing with it. */
     private static void sendTunings(ServerPlayer to, Map<Identifier, Tuning> tunings) {
-        if (ServerPlayNetworking.canSend(to, Payloads.Tunings.ID)) ServerPlayNetworking.send(to, new Payloads.Tunings(tunings));
-        else if (ServerPlayNetworking.canSend(to, Payloads.OldTunings.ID)) ServerPlayNetworking.send(to, new Payloads.OldTunings(tunings));
+        if (knowsEffects(to)) ServerPlayNetworking.send(to, new Payloads.Tunings(tunings));
+        else if (ServerPlayNetworking.canSend(to, Payloads.Tunings2.ID)) ServerPlayNetworking.send(to, new Payloads.Tunings2(tunings));
     }
 
     /** This also skips the rest of a mob, so that others can record it. */
