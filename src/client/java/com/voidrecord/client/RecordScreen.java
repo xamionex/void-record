@@ -37,6 +37,8 @@ public class RecordScreen extends Screen {
     private Pcm raw;
     private Result result;
     private Effects effects = Effects.NONE;
+    /** The game may not change its pitch. This stays when it's recorded again. */
+    private boolean steady;
     private int calculations;
     private Microphone mic;
     private long countdownEnd;
@@ -45,8 +47,11 @@ public class RecordScreen extends Screen {
     // layout
     /** Not enough space for the long labels. */
     private boolean narrow;
-    private int half, leftX, rightX, waveY, waveH;
-    private Button playButton, variantButton, playTakeButton, recordButton, completeButton, reverseButton, echoButton;
+    /** Is there room for the effects next to everything else? In small windows they take the place of the original while they're open. */
+    private boolean roomy, effectsOpen;
+    private final EffectsPanel panel = new EffectsPanel(list -> setEffects(effects.withList(list)));
+    private int middle, half, leftX, rightX, waveY, waveH;
+    private Button playButton, variantButton, playTakeButton, recordButton, completeButton;
     private EffectSlider pitchSlider, volumeSlider;
     private float[] originalWave, takeWave;
 
@@ -73,10 +78,12 @@ public class RecordScreen extends Screen {
 
     @Override
     protected void init() {
-        half = Math.min(width / 2 - 16, 260);
+        roomy = width - EffectsPanel.SPACE >= 320;
+        middle = (roomy ? width - EffectsPanel.SPACE : width) / 2;
+        half = Math.min(middle - 16, 260);
         narrow = half < 226;
-        leftX = width / 2 - 8 - half;
-        rightX = width / 2 + 8;
+        leftX = middle - 8 - half;
+        rightX = middle + 8;
         waveY = 74;
         waveH = Math.clamp(height - waveY - 124, 30, 130);
         originalWave = null;
@@ -91,11 +98,20 @@ public class RecordScreen extends Screen {
         int w = (Math.min(half, 236) - 4) / 2, x = rightX + (half - 2 * w - 4) / 2, y = row + 26;
         pitchSlider = addRenderableWidget(EffectSlider.pitch(x, y, w, effects.pitch(), v -> setEffects(effects.withPitch(v))));
         volumeSlider = addRenderableWidget(EffectSlider.volume(x + w + 4, y, w, effects.volume(), "100% is as loud as the original. It doesn't change your score.", v -> setEffects(effects.withVolume(v))));
-        reverseButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(effects.withReverse(!effects.reverse()))).bounds(x, y + 20, w, 16).build());
-        echoButton = addRenderableWidget(Button.builder(Component.empty(), b -> setEffects(effects.withEcho(!effects.echo()))).bounds(x + w + 4, y + 20, w, 16).build());
-        addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(width / 2 - 50, height - 26, 100, 20).build());
+        addRenderableWidget(new GameEffectsButton(x, y + 20, 2 * w + 4, () -> steady, v -> steady = v));
+        addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(roomy ? middle - 50 : middle + 2, height - 26, 100, 20).build());
+        if (roomy) panel.show(width - EffectsPanel.WIDTH - 8, 34, EffectsPanel.WIDTH, height - 8, this::addRenderableWidget);
+        else {
+            if (effectsOpen) panel.show(leftX, 34, half, height - 44, this::addRenderableWidget);
+            addRenderableWidget(Button.builder(Component.literal(effectsOpen ? "< Original" : "Effects"), b -> {
+                effectsOpen = !effectsOpen;
+                rebuildWidgets();
+            }).bounds(middle - 102, height - 26, 100, 20).build());
+        }
         refresh();
     }
+
+    private boolean showsOriginal() { return roomy || !effectsOpen; }
 
     /** Puts buttons next to each other in the middle of one side. */
     private static void arrange(int x, int width, Button... buttons) {
@@ -113,7 +129,8 @@ public class RecordScreen extends Screen {
         if (playButton == null) return;
         boolean busy = mic != null || countdownEnd != 0, done = isComplete() && !busy;
         playButton.active = !busy && originals != null && !originals.isEmpty();
-        variantButton.setVisible(originals != null && originals.size() > 1);
+        playButton.setVisible(showsOriginal());
+        variantButton.setVisible(showsOriginal() && originals != null && originals.size() > 1);
         variantButton.active = !busy;
         if (variantButton.isVisible()) variantButton.setMessage(Component.literal("Variant " + (variant + 1) + "/" + originals.size()));
         playTakeButton.active = !busy && result != null && result.sound != null;
@@ -122,16 +139,10 @@ public class RecordScreen extends Screen {
         playTakeButton.setWidth(done && narrow ? 38 : 60);
         completeButton.setWidth(narrow ? 56 : 70);
         completeButton.setVisible(done);
-        pitchSlider.active = volumeSlider.active = reverseButton.active = echoButton.active = !busy && raw != null;
-        reverseButton.setMessage(switchLabel("Reverse", effects.reverse()));
-        echoButton.setMessage(switchLabel("Echo", effects.echo()));
+        pitchSlider.active = volumeSlider.active = !busy && raw != null;
+        panel.setEnabled(!busy);
         arrange(leftX, half, playButton, variantButton);
         arrange(rightX, half, playTakeButton, recordButton, completeButton);
-    }
-
-    private static Component switchLabel(String name, boolean on) {
-        Component label = Component.literal(name + (on ? ": ON" : ": OFF"));
-        return on ? label.copy().withStyle(ChatFormatting.GREEN) : label;
     }
 
     // ------------------------------------------------------------------ sounds
@@ -188,7 +199,7 @@ public class RecordScreen extends Screen {
         mic = null;
         if (micFailed) return;
         raw = heard;
-        effects = Effects.NONE;
+        effects = Effects.NONE.withList(effects.list()); // those can take a while to set up
         if (pitchSlider != null) rebuildWidgets(); // puts the sliders back
         calculate();
     }
@@ -241,6 +252,7 @@ public class RecordScreen extends Screen {
         ClientPlayNetworking.send(new Payloads.SubmitTake(key, result.score, take));
         // the list pauses the game, so the answer of the server may take a while
         ClientTakes.accept(key, new Voice(minecraft.player.getName().getString(), required() > 0 ? result.score : Voice.UNSCORED), take);
+        if (steady) ClientTakes.change(key, Tuning.NONE.withSteady(true));
         Hearing.onClosed(key, true);
         leave();
     }
@@ -306,19 +318,19 @@ public class RecordScreen extends Screen {
         Shapes shapes = Shapes.start(ctx);
         String progress = fromList ? null : Hearing.progress();
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), width / 2, 8, 0xFFFFFFFF);
-        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
-        shapes.fill(width / 2, 34, width / 2 + 1, waveY + waveH + 68, 0x60FFFFFF);
-        ctx.text(font, "Original:", leftX, 36, GRAY);
+                .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
+        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
+        shapes.fill(middle, 34, middle + 1, waveY + waveH + 68, 0x60FFFFFF);
+        if (showsOriginal()) ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
-        for (int x : new int[]{leftX, rightX}) {
+        for (int x : showsOriginal() ? new int[]{leftX, rightX} : new int[]{rightX}) {
             shapes.fill(x - 1, waveY - 1, x + half + 1, waveY + waveH + 1, 0xFF000000);
             shapes.fill(x, waveY, x + half, waveY + waveH, 0xFF20242E);
         }
-        drawOriginal(ctx, shapes);
+        if (showsOriginal()) drawOriginal(ctx, shapes);
         drawTake(ctx, shapes);
         if (required() > 0 && result != null && mic == null) drawScore(ctx);
-        ctx.centeredText(font, HINT, width / 2, height - 38, DARK);
+        ctx.centeredText(font, HINT, middle, height - 38, DARK);
     }
 
     private void drawScore(GuiGraphicsExtractor ctx) {

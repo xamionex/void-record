@@ -31,9 +31,9 @@ public final class ClientOptions {
     }
 
     static void accept(Payloads.Options options) {
-        // a server with another version could have more or fewer of them
+        // a server with another version could have more or fewer of them, and doesn't do what it doesn't know
         for (RecordOption o : RecordOption.values())
-            values[o.ordinal()] = o.ordinal() < options.values().length ? o.clamp(options.values()[o.ordinal()]) : o.byDefault;
+            values[o.ordinal()] = o.ordinal() < options.values().length ? o.clamp(options.values()[o.ordinal()]) : 0;
         known = options.values().length;
         editable = options.editable();
         active = true;

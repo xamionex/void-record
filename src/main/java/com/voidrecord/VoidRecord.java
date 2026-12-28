@@ -42,6 +42,7 @@ public class VoidRecord implements ModInitializer {
         toClient.register(Payloads.Known.ID, Payloads.Known.CODEC);
         toClient.register(Payloads.SyncTake.ID, Payloads.SyncTake.CODEC);
         toClient.register(Payloads.Tunings.ID, Payloads.Tunings.CODEC);
+        toClient.register(Payloads.OldTunings.ID, Payloads.OldTunings.CODEC);
         toClient.register(Payloads.OpenRecorder.ID, Payloads.OpenRecorder.CODEC);
         toClient.register(Payloads.Imports.ID, Payloads.Imports.CODEC);
         toClient.register(Payloads.ImportDone.ID, Payloads.ImportDone.CODEC);
@@ -51,6 +52,7 @@ public class VoidRecord implements ModInitializer {
         toServer.register(Payloads.CancelRecord.ID, Payloads.CancelRecord.CODEC);
         toServer.register(Payloads.Heard.ID, Payloads.Heard.CODEC);
         toServer.register(Payloads.SetTuning.ID, Payloads.SetTuning.CODEC);
+        toServer.register(Payloads.OldSetTuning.ID, Payloads.OldSetTuning.CODEC);
         toServer.register(Payloads.Busy.ID, Payloads.Busy.CODEC);
         toServer.register(Payloads.SetOption.ID, Payloads.SetOption.CODEC);
         toServer.register(Payloads.FindImports.ID, Payloads.FindImports.CODEC);
@@ -78,6 +80,7 @@ public class VoidRecord implements ModInitializer {
         });
         receive(Payloads.Heard.ID, (server, player, p) -> server.onHeard(player, p.key(), p.distance(), p.ready()));
         receive(Payloads.SetTuning.ID, (server, player, p) -> server.onTune(p.key(), p.tuning()));
+        receive(Payloads.OldSetTuning.ID, (server, player, p) -> server.onOldTune(p.key(), p.tuning()));
         receive(Payloads.Busy.ID, (server, player, p) -> server.onBusy(player, p.busy()));
         receive(Payloads.FindImports.ID, (server, player, p) -> server.onFindImports(player));
         receive(Payloads.RunImport.ID, (server, player, p) -> server.onImport(player, p.world(), p.clean()));

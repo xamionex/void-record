@@ -1,5 +1,6 @@
 {
   "voidrecord.do_over_sounds": "Do-over Sounds",
+  "voidrecord.do_over.not_yours": "Only %s can record this again. The host can change that in the options.",
   "voidrecord.search": "Search",
   "voidrecord.filter": "Show",
   "voidrecord.filter.recorded": "Recorded",
@@ -14,9 +15,13 @@
   "voidrecord.nothing_found": "Nothing found.",
   "voidrecord.sound_settings": "Sound Settings",
   "voidrecord.sound_settings.short": "Settings",
-  "voidrecord.sound_settings.description": "Changes the pitch and volume of this recording.",
+  "voidrecord.sound_settings.description": "Changes the pitch and volume of this recording, and turns game effects on or off.",
   "voidrecord.sound_settings.unrecorded": "Record it first.",
   "voidrecord.sound_settings.everyone": "Everyone in this world will hear it like this.",
+  "voidrecord.game_effects.on": "Game Effects: ON",
+  "voidrecord.game_effects.off": "Game Effects: OFF",
+  "voidrecord.game_effects.description": "The game makes most sounds a bit higher or lower every time, and babies much higher. When off, this always sounds the way it was recorded.",
+  "voidrecord.game_effects.unavailable": "The server needs a newer version of Void Record for this.",
   "voidrecord.import": "Import Recordings",
   "voidrecord.import.description": "Brings over the recordings of another world, also ones that were made with Sound Mimic. Only the host and operators can do this.",
   "voidrecord.import.world": "From",
@@ -75,5 +80,9 @@
   "options.voidrecord.include_music_and_menus": "Music, Discs and Menus",
   "options.voidrecord.include_music_and_menus.description": "These have to be recorded too. When off, they always sound normal.",
   "options.voidrecord.voice_all_mob_noises": "Voice All Mob Noises When Hearing It",
-  "options.voidrecord.voice_all_mob_noises.description": "When a mob opens the recorder, all of its other noises follow one after the other. Later skips the rest of them for now."
+  "options.voidrecord.voice_all_mob_noises.description": "When a mob opens the recorder, all of its other noises follow one after the other. Later skips the rest of them for now.",
+  "options.voidrecord.sounds_without_original": "Sounds Without an Original",
+  "options.voidrecord.sounds_without_original.description": "Some sounds of the game are silent, so there is nothing to imitate. When on, the recorder opens for them too. They can always be recorded from the list of sounds.",
+  "options.voidrecord.only_own_do_overs": "Only Do-over Your Own Sounds",
+  "options.voidrecord.only_own_do_overs.description": "Only the player who recorded a sound can record it again. When off, everyone can."
 }

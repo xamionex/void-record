@@ -95,7 +95,7 @@ public final class Hearing {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         Identifier key = instance.getIdentifier();
-        if (!client.isSameThread() || player == null || ClientTakes.isRecorded(key) || !isAudible(client, instance)) return;
+        if (!client.isSameThread() || player == null || ClientTakes.isRecorded(key) || !isAudible(client, instance) || !isWanted(key)) return;
         HEARD.add(key);
         if (!player.isAlive() || player.isSpectator() || isSnoozed(key) || !matches(client, instance)) return;
         float distance = isEverywhere(instance) ? 0 : (float) player.getEyePosition().distanceTo(position(instance));
@@ -120,6 +120,9 @@ public final class Hearing {
         return isEverywhere(instance) || client.player != null
                 && client.player.getEyePosition().distanceTo(position(instance)) < instance.getSound().getAttenuationDistance(volume);
     }
+
+    /** There is nothing to imitate for some sounds. */
+    private static boolean isWanted(Identifier key) { return ClientOptions.is(RecordOption.SOUNDS_WITHOUT_ORIGINAL) || Originals.exists(key); }
 
     private static boolean isSnoozed(Identifier key) { return snoozedUntil.getOrDefault(key, 0L) > Util.getMillis(); }
 
@@ -186,7 +189,7 @@ public final class Hearing {
         boolean fromList = key.equals(chosen);
         chosen = null;
         if (!fromList && ClientOptions.is(RecordOption.VOICE_ALL_MOB_NOISES))
-            for (Identifier other : SoundKeys.ofSameMob(key)) if (!other.equals(key) && !ClientTakes.isRecorded(other) && !isSnoozed(other)) QUEUE.add(other);
+            for (Identifier other : SoundKeys.ofSameMob(key)) if (!other.equals(key) && !ClientTakes.isRecorded(other) && !isSnoozed(other) && isWanted(other)) QUEUE.add(other);
         if (!fromList && (queueTotal == 0 || !key.equals(fromQueue))) queueTotal = queued() + 1;
         waiting = new RecordScreen(key, fromList);
         waited = fromList ? WAIT_TICKS : 0;

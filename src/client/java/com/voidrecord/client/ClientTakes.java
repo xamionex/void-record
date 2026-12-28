@@ -4,6 +4,8 @@ import com.voidrecord.Voice;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import com.voidrecord.client.mixin.SoundManagerAccessor;
+import com.voidrecord.net.Payloads;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
@@ -55,6 +57,19 @@ public final class ClientTakes {
     }
 
     static Tuning tuning(Identifier key) { return TUNINGS.getOrDefault(key, Tuning.NONE); }
+
+    /** Does this always play at the pitch it was recorded at? */
+    public static boolean isSteady(SoundInstance instance) { return hasArrived(instance.getIdentifier()) && tuning(instance.getIdentifier()).steady(); }
+
+    static boolean canBeSteady() { return ClientPlayNetworking.canSend(Payloads.SetTuning.ID); }
+
+    /** For everyone. */
+    static void change(Identifier key, Tuning tuning) {
+        if (canBeSteady()) ClientPlayNetworking.send(new Payloads.SetTuning(key, tuning));
+        else ClientPlayNetworking.send(new Payloads.OldSetTuning(key, tuning));
+        // some screens pause the game, so the answer of the server may take a while
+        tune(key, tuning);
+    }
 
     static void tune(Identifier key, Tuning tuning) {
         if (tuning.equals(tuning(key))) return;

@@ -85,6 +85,9 @@ public abstract class SoundEngineMixin implements RestartsSounds {
         return take == null ? original.call(library, file, looping) : CompletableFuture.completedFuture(Playback.stream(take, looping));
     }
 
+    @ModifyReturnValue(method = "calculatePitch", at = @At("RETURN"))
+    private float voidrecord$steady(float pitch, SoundInstance instance) { return ClientTakes.isSteady(instance) ? 1 : pitch; }
+
     @ModifyReturnValue(method = "calculateVolume(FLnet/minecraft/sounds/SoundSource;)F", at = @At("RETURN"))
     private float voidrecord$quiet(float volume) { return Microphone.isGameQuiet() ? 0 : volume; }
 }

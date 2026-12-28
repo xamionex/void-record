@@ -11,6 +11,9 @@ public record Voice(String player, float score) {
 
     public boolean isImported() { return score == IMPORTED; }
 
+    /** Did this player make it? Nobody knows for sure who made the ones from Sound Mimic, so those count for everyone. */
+    public boolean isBy(String name) { return player.isEmpty() || isImported() || player.equals(name); }
+
     public void write(RegistryFriendlyByteBuf buf) {
         buf.writeUtf(player, 64);
         buf.writeFloat(score);

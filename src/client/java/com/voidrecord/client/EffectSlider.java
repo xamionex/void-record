@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.audio.Effect;
 import com.voidrecord.audio.Effects;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -8,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
-/** Changes the pitch or volume of a recording, in steps. */
+/** Changes the pitch or volume of a recording, or a setting of an effect, in steps. */
 final class EffectSlider extends AbstractSliderButton {
     private final int min, max, step;
     private final IntFunction<String> label;
@@ -23,7 +24,7 @@ final class EffectSlider extends AbstractSliderButton {
         this.current = current;
         this.label = label;
         this.change = change;
-        setTooltip(Tooltip.create(Component.literal(tooltip)));
+        if (tooltip != null) setTooltip(Tooltip.create(Component.literal(tooltip)));
         updateMessage();
     }
 
@@ -35,6 +36,10 @@ final class EffectSlider extends AbstractSliderButton {
 
     static EffectSlider volume(int x, int y, int width, int current, String tooltip, IntConsumer change) {
         return new EffectSlider(x, y, width, Effects.MIN_VOLUME, Effects.MAX_VOLUME, 5, current, tooltip, v -> "Volume: " + v + "%", change);
+    }
+
+    static EffectSlider setting(int width, Effect.Setting setting, int current, IntConsumer change) {
+        return new EffectSlider(0, 0, width, setting.min(), setting.max(), setting.step(), current, null, setting::label, change);
     }
 
     private int number() { return min + (int) Math.round(value * (max - min) / step) * step; }

@@ -10,7 +10,7 @@ The first time you hear something that nobody has recorded yet, the recorder ope
 
 ![Recording a cow](screenshots/recording.png)
 
-Many sounds have several variants. **Variant** switches between them, and you can match any of them. You can also change the pitch and volume of your recording, reverse it, or give it an echo. **Later** closes the recorder and leaves the sound for another time.
+Many sounds have several variants. **Variant** switches between them, and you can match any of them. You can also change the pitch and volume of your recording. **New Effect** on the right has 20 effects to put on it, like Echo, Robot, Demon, Radio and Chipmunk. Each one has its own settings, and they work one after the other. In small windows, the **Effects** button switches between them and the original. The game makes most sounds a bit higher or lower every time, and babies much higher. Turn **Game Effects** off to always hear your recording the way you made it. **Later** closes the recorder and leaves the sound for another time.
 
 The score compares how the loudness and the tones change over time, and how long both sounds are. It can't tell whether something is a good imitation the way a person can, so if it's too strict for you, lower **Required Match**. At 0% there's no score, and everything counts.
 
@@ -18,7 +18,7 @@ The score compares how the loudness and the tones change over time, and how long
 
 ![The list of all recorded sounds](screenshots/do-over.png)
 
-Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. **Sound Settings** changes the pitch and volume of a finished recording for everyone, as often as you like. Recording it again resets them. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game, and **Sort** puts the newest ones first.
+Open the pause menu and click **Do-over Sounds**. You can listen to every recording there and make it again. **Sound Settings** changes the pitch, volume and **Game Effects** of a finished recording for everyone, as often as you like. Recording it again resets them. The button at the bottom also shows the sounds you heard but didn't record, or all sounds of the game, and **Sort** puts the newest ones first.
 
 ## Options
 
@@ -44,6 +44,8 @@ These are for everyone in the world. Only the host and operators can change them
 - **Silence Unrecorded Sounds** (on): turn it off to hear the normal sounds until someone records them.
 - **Music, Discs and Menus** (off): whether those have to be recorded too.
 - **Voice All Mob Noises When Hearing It** (off): when a mob opens the recorder, all of its other noises follow right after each other, for the same player. **Later** skips the rest of them for now. It's only for mobs, not for blocks.
+- **Sounds Without an Original** (off): some sounds of the game are silent, so there is nothing to imitate. Turn it on to let the recorder open for them too. You can always record them from the list of sounds.
+- **Only Do-over Your Own Sounds** (on): only the player who recorded a sound can record it again. Recordings from Sound Mimic can be made again by everyone.
 
 ## Recordings of other worlds
 
@@ -55,7 +57,7 @@ This also works for recordings that were made with Sound Mimic. Those are cleane
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.2.0+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.3.0+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
 3. Start Minecraft with the **Fabric 26.4.1** profile.
 

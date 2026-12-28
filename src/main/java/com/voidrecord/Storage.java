@@ -134,10 +134,10 @@ final class Storage {
         try {
             for (String line : Files.readAllLines(file)) {
                 String[] parts = line.split("\t");
-                Identifier key = parts.length == 3 ? Identifier.tryParse(parts[0]) : null;
+                Identifier key = parts.length == 3 || parts.length == 4 ? Identifier.tryParse(parts[0]) : null;
                 if (key == null) continue;
                 try {
-                    out.put(key, new Tuning(Integer.parseInt(parts[1]), Integer.parseInt(parts[2])));
+                    out.put(key, new Tuning(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), parts.length == 4 && parts[3].equals("steady")));
                 } catch (NumberFormatException ignored) {}
             }
         } catch (IOException e) {
@@ -148,7 +148,7 @@ final class Storage {
 
     void saveTunings(Map<Identifier, Tuning> tunings) {
         List<String> lines = new ArrayList<>();
-        tunings.forEach((key, t) -> lines.add(key + "\t" + t.pitch() + "\t" + t.volume()));
+        tunings.forEach((key, t) -> lines.add(key + "\t" + t.pitch() + "\t" + t.volume() + (t.steady() ? "\tsteady" : "")));
         try {
             Files.createDirectories(dir);
             Files.write(dir.resolve("tunings.txt"), lines);

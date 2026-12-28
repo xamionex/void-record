@@ -145,7 +145,13 @@ public final class RecordServer {
             onHeard(player, key, Float.MAX_VALUE, true);
             return;
         }
-        if (hasMod(player) && canRecord(key) && !tellIfTaken(player, key)) open(player, key);
+        if (!hasMod(player) || !canRecord(key)) return;
+        Voice voice = voices.get(key);
+        if (voice != null && is(RecordOption.ONLY_OWN_DO_OVERS) && !voice.isBy(player.getName().getString())) {
+            player.sendOverlayMessage(Component.literal("Only " + voice.player() + " can record " + SoundKeys.displayName(key) + " again.").withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        if (!tellIfTaken(player, key)) open(player, key);
     }
 
     /** Someone heard a sound that nobody has recorded yet. */
@@ -241,6 +247,9 @@ public final class RecordServer {
         if (takes.containsKey(key)) setTuning(key, tuning);
     }
 
+    /** From a version that doesn't know about steady ones, so that stays as it is. */
+    public void onOldTune(Identifier key, Tuning tuning) { onTune(key, tuning.withSteady(tunings.getOrDefault(key, Tuning.NONE).steady())); }
+
     private void setTuning(Identifier key, Tuning tuning) {
         if (tuning.equals(tunings.getOrDefault(key, Tuning.NONE))) return;
         if (tuning.equals(Tuning.NONE)) tunings.remove(key);
@@ -249,9 +258,10 @@ public final class RecordServer {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) sendTunings(p, Map.of(key, tuning));
     }
 
-    /** Older versions of the mod don't know this message. */
+    /** Older versions of the mod only know the old message, or none at all. */
     private static void sendTunings(ServerPlayer to, Map<Identifier, Tuning> tunings) {
         if (ServerPlayNetworking.canSend(to, Payloads.Tunings.ID)) ServerPlayNetworking.send(to, new Payloads.Tunings(tunings));
+        else if (ServerPlayNetworking.canSend(to, Payloads.OldTunings.ID)) ServerPlayNetworking.send(to, new Payloads.OldTunings(tunings));
     }
 
     /** This also skips the rest of a mob, so that others can record it. */
