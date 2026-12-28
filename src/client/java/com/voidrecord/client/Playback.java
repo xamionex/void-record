@@ -95,6 +95,7 @@ public final class Playback {
     // ---------------------------------------------------------------- listening to something in a menu
 
     private static Preview playing;
+    private static boolean muting;
 
     /** Doesn't come from anywhere in the world, and only the main volume counts for it. */
     static final class Preview extends SimpleSoundInstance {
@@ -119,15 +120,31 @@ public final class Playback {
         }
     }
 
+    /** Is this silent while someone listens to something in a menu? */
+    public static boolean mutes(SoundInstance instance) { return muting && !(instance instanceof Preview); }
+
+    private static void setMuting(boolean value) {
+        if (muting == value) return;
+        muting = value;
+        Minecraft.getInstance().getSoundManager().refreshCategoryVolume(SoundSource.MASTER); // also refreshes all others
+    }
+
+    /** Everything else comes back once it has finished. */
+    static void tick(Minecraft client) {
+        if (muting && (playing == null || position(playing.pcm) < 0)) setMuting(false);
+    }
+
     static void play(Pcm pcm) {
         stop();
         playing = new Preview(pcm);
         short[] data = pcm.toShorts();
         FILES.put(playing.file, () -> new Samples(pcm.rate(), data));
+        setMuting(true);
         Minecraft.getInstance().getSoundManager().play(playing);
     }
 
     static void stop() {
+        setMuting(false);
         if (playing == null) return;
         Minecraft.getInstance().getSoundManager().stop(playing);
         FILES.remove(playing.file);

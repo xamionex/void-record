@@ -8,7 +8,7 @@ import java.util.*;
 final class Contest {
     /** How many ticks to wait for others who heard it too, because their connections aren't equally fast. */
     private static final int WAIT = 10;
-    /** How many ticks a sound is kept for the closest player while they have something like a chest open. */
+    /** How many ticks a sound is kept for a player: the closest one while they have something like a chest open, or the one who voices the rest of a mob. */
     private static final int KEEP = 300;
 
     record Listener(UUID player, float distance, boolean ready) {}
@@ -30,6 +30,11 @@ final class Contest {
 
     void release(Identifier key) { kept.remove(key); }
 
+    void releaseAll(UUID player) { kept.values().removeIf(k -> k.player.equals(player)); }
+
+    /** They're still recording, so the time starts over for everything that's kept for them. */
+    void renew(UUID player, long now) { kept.replaceAll((key, k) -> k.player.equals(player) && k.until >= now ? new Kept(player, now + KEEP) : k); }
+
     void add(Identifier key, Listener listener, long now) {
         rounds.computeIfAbsent(key, k -> new Round(now + WAIT, new HashMap<>())).listeners
                 .merge(listener.player, listener, (a, b) -> new Listener(a.player, Math.min(a.distance, b.distance), b.ready));
@@ -37,7 +42,7 @@ final class Contest {
 
     void leave(UUID player) {
         rounds.values().forEach(r -> r.listeners.remove(player));
-        kept.values().removeIf(k -> k.player.equals(player));
+        releaseAll(player);
     }
 
     /** All rounds that are over, with the closest listeners first. */

@@ -45,6 +45,10 @@ public final class Hearing {
     private static final Map<Identifier, Float> MISSED = new LinkedHashMap<>();
     /** The other sounds of the mob that was heard, see VOICE_ALL_MOB_NOISES. */
     private static final Set<Identifier> QUEUE = new LinkedHashSet<>();
+    /** How many sounds of the mob there are to record, with those that are done. */
+    private static int queueTotal;
+    /** The last sound of the queue that the server was asked for. */
+    private static Identifier fromQueue;
     private static long quietUntil, askedUntil;
     /** A recorder that has to wait until no other screen is open. */
     private static RecordScreen waiting;
@@ -61,6 +65,9 @@ public final class Hearing {
 
     /** How many sounds come after this one. */
     static int queued() { return (int) QUEUE.stream().filter(key -> !ClientTakes.isRecorded(key)).count(); }
+
+    /** For example "2 of 7", or null if nothing is queued. */
+    static String progress() { return queueTotal < 2 ? null : queueTotal - queued() + " of " + queueTotal; }
 
     /** The game is about to play this. @return whether it has to stay silent */
     public static boolean onPlay(SoundInstance instance) {
@@ -180,6 +187,7 @@ public final class Hearing {
         chosen = null;
         if (!fromList && ClientOptions.is(RecordOption.VOICE_ALL_MOB_NOISES))
             for (Identifier other : SoundKeys.ofSameMob(key)) if (!other.equals(key) && !ClientTakes.isRecorded(other) && !isSnoozed(other)) QUEUE.add(other);
+        if (!fromList && (queueTotal == 0 || !key.equals(fromQueue))) queueTotal = queued() + 1;
         waiting = new RecordScreen(key, fromList);
         waited = fromList ? WAIT_TICKS : 0;
     }
@@ -192,7 +200,11 @@ public final class Hearing {
 
     static void onClosed(Identifier key, boolean finished) {
         long now = Util.getMillis();
-        quietUntil = now + ClientOptions.get(RecordOption.BREAK_SECONDS) * 1000L;
+        // the noises of a mob follow right after each other, and the break comes after the last one
+        boolean goesOn = finished && queued() > 0;
+        quietUntil = goesOn ? now : now + ClientOptions.get(RecordOption.BREAK_SECONDS) * 1000L;
+        if (goesOn) return;
+        queueTotal = 0;
         if (finished) return;
         snoozedUntil.put(key, now + SNOOZE);
         // some mobs have dozens of sounds, so this skips all of them
@@ -229,6 +241,7 @@ public final class Hearing {
         if (QUEUE.isEmpty() && MISSED.isEmpty() || isBusy(client) || !player.isAlive() || Util.getMillis() < quietUntil) return;
         boolean queued = !QUEUE.isEmpty();
         Identifier key = (queued ? QUEUE : MISSED.keySet()).iterator().next();
+        fromQueue = queued ? key : null;
         QUEUE.remove(key);
         Float distance = MISSED.remove(key);
         // the rest of a mob belongs to the player who started with it
@@ -240,6 +253,7 @@ public final class Hearing {
         HEARD.clear();
         MISSED.clear();
         QUEUE.clear();
+        queueTotal = 0;
         askedUntil = 0;
         snoozedUntil.clear();
         waiting = null;

@@ -43,7 +43,7 @@ public final class RecordServer {
 
     public RecordServer(MinecraftServer server) {
         this.server = server;
-        this.storage = new Storage(worldFolder());
+        this.storage = new Storage(worldFolder().resolve(Storage.FOLDER));
         this.options = storage.loadOptions();
         storage.load(takes, voices);
         tunings.putAll(storage.loadTunings());
@@ -111,6 +111,7 @@ public final class RecordServer {
     }
 
     public void tick() {
+        for (UUID id : active.keySet()) contest.renew(id, server.getTickCount());
         contest.finished(server.getTickCount()).forEach(this::decide);
         if (unsent.isEmpty()) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -119,6 +120,8 @@ public final class RecordServer {
                 Identifier key = queue.poll();
                 bytes += takes.get(key).data().length;
                 send(player, new Payloads.SyncTake(key, voices.get(key), takes.get(key)));
+                // new recordings are played as they are at first, and imported ones can have settings already
+                if (tunings.containsKey(key)) sendTunings(player, Map.of(key, tunings.get(key)));
             }
         }
         unsent.values().removeIf(Deque::isEmpty);
@@ -152,20 +155,31 @@ public final class RecordServer {
         if (keptFor != null && !keptFor.equals(id)) return;
         boolean alone = server.getPlayerList().getPlayers().stream().filter(RecordServer::hasMod).count() == 1;
         if (keptFor == null && !alone) contest.add(key, new Contest.Listener(id, distance >= 0 ? distance : Float.MAX_VALUE, ready), server.getTickCount());
-        else if (ready) open(player, key);
+        else if (ready) openHeard(player, key);
+    }
+
+    /** With VOICE_ALL_MOB_NOISES one player gets everything from a mob, and asks for the rest one by one. */
+    private void openHeard(ServerPlayer player, Identifier key) {
+        open(player, key);
+        if (!is(RecordOption.VOICE_ALL_MOB_NOISES) || !key.equals(active.get(player.getUUID()))) return;
+        long now = server.getTickCount();
+        for (Identifier other : SoundKeys.ofSameMob(key))
+            if (!other.equals(key) && !takes.containsKey(other) && contest.keptFor(other, now) == null) contest.keep(other, player.getUUID(), now);
     }
 
     /** The closest one who isn't recording something else gets it. */
     private void decide(Identifier key, List<Contest.Listener> listeners) {
         if (takes.containsKey(key) || active.containsValue(key)) return;
+        UUID keptFor = contest.keptFor(key, server.getTickCount());
         for (Contest.Listener l : listeners) {
+            if (keptFor != null && !keptFor.equals(l.player())) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(l.player());
             if (player == null || active.containsKey(l.player())) continue;
             if (!l.ready()) {
                 contest.keep(key, l.player(), server.getTickCount());
                 return;
             }
-            open(player, key);
+            openHeard(player, key);
             for (Contest.Listener other : listeners) {
                 ServerPlayer p = server.getPlayerList().getPlayer(other.player());
                 if (p != null && other.ready()) tellIfTaken(p, key);
@@ -240,7 +254,11 @@ public final class RecordServer {
         if (ServerPlayNetworking.canSend(to, Payloads.Tunings.ID)) ServerPlayNetworking.send(to, new Payloads.Tunings(tunings));
     }
 
-    public void onCancel(ServerPlayer player, Identifier key) { active.remove(player.getUUID(), key); }
+    /** This also skips the rest of a mob, so that others can record it. */
+    public void onCancel(ServerPlayer player, Identifier key) {
+        active.remove(player.getUUID(), key);
+        contest.releaseAll(player.getUUID());
+    }
 
     // ---------------------------------------------------------------- import
 
@@ -285,9 +303,11 @@ public final class RecordServer {
             takes.put(e.getKey(), made.take());
             voices.put(e.getKey(), made.voice());
             storage.save(e.getKey(), made.voice(), made.take());
+            if (!made.tuning().equals(Tuning.NONE)) tunings.put(e.getKey(), made.tuning());
             for (ServerPlayer p : server.getPlayerList().getPlayers())
                 if (hasMod(p)) unsent.computeIfAbsent(p.getUUID(), k -> new ArrayDeque<>()).add(e.getKey());
         }
+        storage.saveTunings(tunings);
         send(player, new Payloads.ImportDone(result.takes.size() - kept, kept, result.broken));
     }
 

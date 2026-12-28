@@ -12,9 +12,12 @@ import java.util.stream.Stream;
 
 /** The folder "voidrecord" of a world: a wav file for every sound, a list of who made them, and the options. */
 final class Storage {
+    static final String FOLDER = "voidrecord";
+
     private final Path dir;
 
-    Storage(Path world) { dir = world.resolve("voidrecord"); }
+    /** @param dir the folder itself, which can also be the one of another world */
+    Storage(Path dir) { this.dir = dir; }
 
     int[] loadOptions() {
         int[] values = RecordOption.defaults();
@@ -59,32 +62,46 @@ final class Storage {
                 : Identifier.tryParse(name.substring(0, i) + ":" + name.substring(i + 2, name.length() - 4).replace('~', '/'));
     }
 
-    /** Fills both in the order they were recorded, with the newest last. */
-    void load(Map<Identifier, Take> takes, Map<Identifier, Voice> voices) {
-        if (!Files.isDirectory(dir)) return;
-        Map<Identifier, Voice> known = loadVoices();
+    /** All recordings, without reading them. */
+    Map<Identifier, Path> files() {
+        Map<Identifier, Path> out = new LinkedHashMap<>();
+        if (!Files.isDirectory(dir)) return out;
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : files.sorted().toList()) {
                 Identifier key = keyFromFile(file.getFileName().toString());
-                if (key == null) continue;
-                try {
-                    Take take = Take.of(Wav.read(file));
-                    if (!take.isValid()) throw new IOException("It is empty");
-                    takes.put(key, take);
-                    voices.put(key, known.getOrDefault(key, new Voice("", Voice.UNSCORED)));
-                } catch (IOException | RuntimeException e) {
-                    VoidRecord.LOGGER.warn("Could not read recording {}", file, e);
-                }
+                if (key != null) out.put(key, file);
             }
         } catch (IOException e) {
             VoidRecord.LOGGER.error("Could not list recordings in {}", dir, e);
         }
+        return out;
+    }
+
+    /** Fills both in the order they were recorded, with the newest last. */
+    void load(Map<Identifier, Take> takes, Map<Identifier, Voice> voices) {
+        load(files(), takes, voices, new ArrayList<>());
+        VoidRecord.LOGGER.info("Void Record: loaded {} recordings", takes.size());
+    }
+
+    /** @param broken gets the names of files that can't be read */
+    void load(Map<Identifier, Path> files, Map<Identifier, Take> takes, Map<Identifier, Voice> voices, List<String> broken) {
+        Map<Identifier, Voice> known = loadVoices();
+        files.forEach((key, file) -> {
+            try {
+                Take take = Take.of(Wav.read(file));
+                if (!take.isValid()) throw new IOException("It is empty");
+                takes.put(key, take);
+                voices.put(key, known.getOrDefault(key, new Voice("", Voice.UNSCORED)));
+            } catch (IOException | RuntimeException e) {
+                VoidRecord.LOGGER.warn("Could not read recording {}", file, e);
+                broken.add(file.getFileName().toString());
+            }
+        });
         for (Identifier key : known.keySet()) {
             if (!takes.containsKey(key)) continue;
             takes.put(key, takes.remove(key));
             voices.put(key, voices.remove(key));
         }
-        VoidRecord.LOGGER.info("Void Record: loaded {} recordings", takes.size());
     }
 
     /** In the order they were recorded. Later lines replace earlier ones for the same sound. */

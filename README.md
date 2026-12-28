@@ -43,19 +43,19 @@ These are for everyone in the world. Only the host and operators can change them
 - **Invulnerable While Recording** (on): players can't be hurt while they have the recorder open.
 - **Silence Unrecorded Sounds** (on): turn it off to hear the normal sounds until someone records them.
 - **Music, Discs and Menus** (off): whether those have to be recorded too.
-- **Voice All Mob Noises When Hearing It** (off): when a mob opens the recorder, all of its other noises follow, with the break in between. **Later** skips the rest of them for now.
+- **Voice All Mob Noises When Hearing It** (off): when a mob opens the recorder, all of its other noises follow right after each other, for the same player. **Later** skips the rest of them for now. It's only for mobs, not for blocks.
 
-## Recordings of Sound Mimic
+## Recordings of other worlds
 
-The host can bring over recordings that were made with Sound Mimic: open **Do-over Sounds**, click **Import Recordings** and choose the world they're from. They're cleaned up too, unless you turn that off. Sounds that are recorded already stay as they are, and the old files are only read. On a server, put them in the folder of its world first.
+The host can bring over the recordings of another world: open **Do-over Sounds**, click **Import Recordings** and choose the world they're from. They keep their **Sound Settings** and who made them. Sounds that are recorded already stay as they are, and the other world keeps its recordings. On a server, copy the `voidrecord` folder of the other world into the folder of the server's world first, and call it `voidrecord_import`.
 
-Remove Sound Mimic afterwards, because both mods would replace the same sounds.
+This also works for recordings that were made with Sound Mimic. Those are cleaned up too, unless you turn that off. On a server, put the `soundmimic` folder in the folder of its world. Remove Sound Mimic afterwards, because both mods would replace the same sounds.
 
 ## How to install
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.1.0+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.2.0+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
 3. Start Minecraft with the **Fabric 26.4.1** profile.
 

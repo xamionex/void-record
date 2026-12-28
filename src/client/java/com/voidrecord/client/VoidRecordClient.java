@@ -40,6 +40,7 @@ public class VoidRecordClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(Hearing::tick);
         ClientTickEvents.END_CLIENT_TICK.register(BusyPlayers::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Playback::tick);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && ClientOptions.isActive()) addButton(client, pause);
         });

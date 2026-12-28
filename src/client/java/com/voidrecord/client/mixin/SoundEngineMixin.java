@@ -46,17 +46,17 @@ public abstract class SoundEngineMixin implements RestartsSounds {
 
     /** Loops like the one of a minecart start silently and only get louder later. They play without being heard, so that they can be noticed then. */
     @ModifyExpressionValue(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;canStartSilent()Z"))
-    private boolean voidrecord$startSilently(boolean original, @Local(argsOnly = true) SoundInstance instance) { return original || Hearing.isMutedLoop(instance); }
+    private boolean voidrecord$startSilently(boolean original, @Local(argsOnly = true) SoundInstance instance) { return original || Hearing.isMutedLoop(instance) || Playback.mutes(instance); }
 
     @WrapOperation(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
     private float voidrecord$muteAtStart(SoundEngine engine, float volume, SoundSource source, Operation<Float> original, @Local(argsOnly = true) SoundInstance instance) {
-        return Hearing.isMutedLoop(instance) ? 0 : original.call(engine, volume, source);
+        return Hearing.isMutedLoop(instance) || Playback.mutes(instance) ? 0 : original.call(engine, volume, source);
     }
 
     /** Called every tick for loops. */
     @ModifyReturnValue(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F", at = @At("RETURN"))
     private float voidrecord$mute(float volume, SoundInstance instance) {
-        if (!Hearing.isMutedLoop(instance)) return volume;
+        if (!Hearing.isMutedLoop(instance)) return Playback.mutes(instance) ? 0 : volume;
         if (volume > 0) Hearing.notice(instance);
         return 0;
     }

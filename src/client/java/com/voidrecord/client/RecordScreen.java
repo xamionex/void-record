@@ -304,9 +304,10 @@ public class RecordScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor ctx) {
         super.extractRenderState(ctx);
         Shapes shapes = Shapes.start(ctx);
-        int more = fromList ? 0 : Hearing.queued();
-        ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW)), width / 2, 8, 0xFFFFFFFF);
-        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever." + (more > 0 ? " " + more + " more to go." : "")).withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
+        String progress = fromList ? null : Hearing.progress();
+        ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), width / 2, 8, 0xFFFFFFFF);
+        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), width / 2, 18, 0xFFFFFFFF);
         shapes.fill(width / 2, 34, width / 2 + 1, waveY + waveH + 68, 0x60FFFFFF);
         ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);

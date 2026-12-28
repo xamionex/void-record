@@ -113,7 +113,7 @@ public final class Payloads {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
-    /** Client -> server: which worlds have recordings of Sound Mimic? */
+    /** Client -> server: which worlds have recordings to bring over? */
     public record FindImports() implements CustomPacketPayload {
         public static final Type<FindImports> ID = id("find_imports");
         public static final StreamCodec<RegistryFriendlyByteBuf, FindImports> CODEC = StreamCodec.unit(new FindImports());
@@ -130,11 +130,16 @@ public final class Payloads {
     }
 
     /**
-     * A world with old recordings.
+     * A world with recordings to bring over.
+     * @param world its name, with SOUND_MIMIC after it if they were made with that
      * @param files how many recordings there are
      * @param sounds how many sounds they would fill that nobody has recorded here yet
      */
-    public record Source(String world, boolean current, int files, int sounds) {}
+    public record Source(String world, boolean current, int files, int sounds) {
+        public static final String SOUND_MIMIC = " (Sound Mimic)";
+
+        public boolean isSoundMimic() { return world.endsWith(SOUND_MIMIC); }
+    }
 
     /** Server -> client: the answer to FindImports. */
     public record Imports(List<Source> sources) implements CustomPacketPayload {

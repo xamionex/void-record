@@ -13,7 +13,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
-/** Brings over recordings that were made with Sound Mimic. */
+/** Brings over recordings of other worlds, also ones that were made with Sound Mimic. */
 public class ImportScreen extends Screen {
     private final Screen parent;
     private List<Payloads.Source> sources;
@@ -52,10 +52,14 @@ public class ImportScreen extends Screen {
                         chosen = value;
                         rebuildWidgets();
                     }));
-            CycleButton<Boolean> cleaning = addRenderableWidget(CycleButton.onOffBuilder(clean)
-                    .create(x, y + 24, 310, 20, Component.translatable("voidrecord.import.clean"), (b, value) -> clean = value));
-            cleaning.setTooltip(Tooltip.create(Component.translatable("voidrecord.import.clean.description")));
-            world.active = cleaning.active = !running;
+            world.active = !running;
+            // all others are clean already
+            if (source().isSoundMimic()) {
+                CycleButton<Boolean> cleaning = addRenderableWidget(CycleButton.onOffBuilder(clean)
+                        .create(x, y + 24, 310, 20, Component.translatable("voidrecord.import.clean"), (b, value) -> clean = value));
+                cleaning.setTooltip(Tooltip.create(Component.translatable("voidrecord.import.clean.description")));
+                cleaning.active = !running;
+            }
             Button start = addRenderableWidget(Button.builder(Component.translatable("voidrecord.import.start"), b -> {
                 running = true;
                 ClientPlayNetworking.send(new Payloads.RunImport(source().world(), clean));
