@@ -23,7 +23,7 @@ import java.util.concurrent.CompletableFuture;
 /** The recorder: the original sound on the left, yours on the right. */
 public class RecordScreen extends Screen {
     private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55, RED = 0xFFFF5555, GRAY = 0xFFCCCCCC, DARK = 0xFFAAAAAA;
-    private static final Component HINT = Component.literal("O = play original  |  R = record  |  P = play yours");
+    private static final String HINT = "O = play original  |  R = record  |  P = play yours", GAME_HINT = HINT + "  |  G = in the game";
     private static final int COUNTDOWN = 3;
 
     /**
@@ -42,6 +42,9 @@ public class RecordScreen extends Screen {
     private Effects effects = Effects.NONE;
     /** The game may not change its pitch. This stays when it's recorded again. */
     private boolean steady = !ClientOptions.is(RecordOption.GAME_EFFECTS);
+    /** The same as the result, but as another object, so that playing one doesn't count as playing the other. It sounds different because of the pitch. */
+    private Pcm inGame;
+    private float gamePitch = 1;
     private int calculations;
     private Microphone mic;
     private long countdownEnd;
@@ -53,9 +56,11 @@ public class RecordScreen extends Screen {
     /** Is there room for the effects next to everything else? In small windows they take the place of the original while they're open. */
     private boolean roomy, effectsOpen;
     private final EffectsPanel panel = new EffectsPanel(List.of(), list -> setEffects(new Effects(list)));
-    private int middle, half, leftX, rightX, waveY, waveH;
-    private Button playButton, variantButton, playTakeButton, recordButton, completeButton;
-    private float[] originalWave, takeWave;
+    private int middle, half, leftX, rightX, waveY, waveH, gameY, gameH;
+    /** Is there a second wave with game effects? */
+    private boolean showsGame;
+    private Button playGameButton, playButton, variantButton, playTakeButton, recordButton, completeButton;
+    private float[] originalWave, takeWave, gameWave;
 
     RecordScreen(Identifier key, boolean fromList) {
         super(Component.literal("Create sound for: " + SoundKeys.displayName(key)));
@@ -87,9 +92,13 @@ public class RecordScreen extends Screen {
         leftX = middle - 8 - half;
         rightX = middle + 8;
         waveY = 74;
-        waveH = Math.clamp(height - waveY - 104, 30, 130);
+        showsGame = hasGameEffects();
+        waveH = showsGame ? Math.clamp((height - waveY - 98) * 5 / 8, 30, 130) : Math.clamp(height - waveY - 104, 30, 130);
+        gameY = waveY + waveH + 52;
+        gameH = waveH * 3 / 5;
         originalWave = null;
         takeWave = null;
+        gameWave = null;
         int row = waveY + waveH + 6;
         playButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playOriginal()).bounds(0, row, 60, 20).build());
         variantButton = addRenderableWidget(Button.builder(Component.empty(), b -> nextVariant()).bounds(0, row, 76, 20)
@@ -98,7 +107,15 @@ public class RecordScreen extends Screen {
         recordButton = addRenderableWidget(Button.builder(Component.empty(), b -> toggleRecording()).bounds(0, row, 60, 20).build());
         completeButton = addRenderableWidget(Button.builder(Component.literal("Complete").withStyle(ChatFormatting.GREEN), b -> complete()).bounds(0, row, 70, 20).build());
         int w = Math.min(half, 236);
-        addRenderableWidget(new GameEffectsButton(rightX + (half - w) / 2, row + 26, w, () -> steady, v -> steady = v));
+        int x = rightX + (half - w) / 2, play = showsGame ? 44 : 0;
+        addRenderableWidget(new GameEffectsButton(x, row + 26, w - play, () -> steady, v -> {
+            steady = v;
+            Playback.stop();
+            rebuildWidgets(); // makes room for the second wave
+        }));
+        playGameButton = null;
+        if (showsGame) playGameButton = addRenderableWidget(Button.builder(Component.literal("Play"), b -> playInGame()).bounds(x + w - 40, row + 26, 40, 16)
+                .tooltip(Tooltip.create(Component.literal("How it can sound in the game. The pitch is a different one every time."))).build());
         addRenderableWidget(Button.builder(Component.literal("Later"), b -> onClose()).bounds(roomy ? middle - 50 : middle + 2, height - 26, 100, 20).build());
         if (roomy) panel.show(width - EffectsPanel.WIDTH - 8, 34, EffectsPanel.WIDTH, height - 8, this::addRenderableWidget);
         else {
@@ -110,6 +127,8 @@ public class RecordScreen extends Screen {
         }
         refresh();
     }
+
+    private boolean hasGameEffects() { return !ClientTakes.isSteady(steady); }
 
     private boolean showsOriginal() { return roomy || !effectsOpen; }
 
@@ -134,6 +153,7 @@ public class RecordScreen extends Screen {
         variantButton.active = !busy;
         if (variantButton.isVisible()) variantButton.setMessage(Component.literal("Variant " + (variant + 1) + "/" + originals.size()));
         playTakeButton.active = !busy && result != null && result.sound != null;
+        if (playGameButton != null) playGameButton.active = playTakeButton.active;
         recordButton.setMessage(busy ? Component.literal("Stop").withStyle(ChatFormatting.RED) : Component.literal(!done ? "Record" : narrow ? "Again" : "Record Again"));
         recordButton.setWidth(!done ? 60 : narrow ? 42 : 84);
         playTakeButton.setWidth(done && narrow ? 38 : 60);
@@ -156,12 +176,21 @@ public class RecordScreen extends Screen {
         variant = (variant + 1) % originals.size();
         originalWave = null;
         takeWave = null;
+        gameWave = null;
         playOriginal();
         refresh();
     }
 
     private void playTake() {
-        if (result != null && result.sound != null) Playback.play(result.sound, ClientTakes.isSteady(steady) ? 1 : GamePitch.next(key));
+        if (result != null && result.sound != null) Playback.play(result.sound);
+    }
+
+    /** Like the next time that someone hears it in the game. */
+    private void playInGame() {
+        if (inGame == null) return;
+        gamePitch = GamePitch.next(key);
+        gameWave = null;
+        Playback.play(inGame, gamePitch);
     }
 
     private void setEffects(Effects changed) {
@@ -212,6 +241,9 @@ public class RecordScreen extends Screen {
         CompletableFuture.supplyAsync(() -> calculate(input, using, compare, mode), Util.backgroundExecutor()).thenAcceptAsync(done -> {
             if (number != calculations || mic != null) return; // something newer is on its way
             result = done;
+            inGame = done.sound == null ? null : new Pcm(done.sound.rate(), done.sound.samples());
+            gamePitch = GamePitch.next(key);
+            gameWave = null;
             if (done.sound != null && !compare.isEmpty() && variant != done.variant) {
                 variant = done.variant;
                 originalWave = null;
@@ -288,6 +320,7 @@ public class RecordScreen extends Screen {
 
     @Override
     public void tick() {
+        if (showsGame != hasGameEffects()) rebuildWidgets(); // the host can change it at any time
         if (countdownEnd != 0 && Util.getMillis() >= countdownEnd) {
             startRecording();
             refresh();
@@ -304,6 +337,7 @@ public class RecordScreen extends Screen {
             case 'r' -> toggleRecording();
             case 'o' -> { if (playButton.active) playOriginal(); }
             case 'p' -> { if (playTakeButton.active) playTake(); }
+            case 'g' -> { if (playGameButton != null && playGameButton.active) playInGame(); }
             default -> { return super.keyPressed(event); }
         }
         return true;
@@ -324,7 +358,7 @@ public class RecordScreen extends Screen {
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
         ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
-        shapes.fill(middle, 34, middle + 1, waveY + waveH + 48, 0x60FFFFFF);
+        shapes.fill(middle, 34, middle + 1, showsGame ? gameY + gameH + 1 : waveY + waveH + 48, 0x60FFFFFF);
         if (showsOriginal()) ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
         for (int x : showsOriginal() ? new int[]{leftX, rightX} : new int[]{rightX}) {
@@ -334,7 +368,9 @@ public class RecordScreen extends Screen {
         if (showsOriginal()) drawOriginal(ctx, shapes);
         drawTake(ctx, shapes);
         if (required() > 0 && result != null && mic == null) drawScore(ctx);
-        ctx.centeredText(font, HINT, middle, height - 38, DARK);
+        if (showsGame) drawInGame(ctx, shapes);
+        String hint = showsGame && font.width(GAME_HINT) <= middle * 2 - 8 ? GAME_HINT : HINT;
+        ctx.centeredText(font, Component.literal(hint), middle, height - 38, DARK);
     }
 
     private void drawScore(GuiGraphicsExtractor ctx) {
@@ -348,18 +384,19 @@ public class RecordScreen extends Screen {
         ctx.pose().popMatrix();
     }
 
-    /** Both waves have the same scale, so you can see which one is longer. */
+    /** All waves have the same scale, so you can see which one is longer. */
     private float scale() {
         float a = original() == null ? 0 : original().seconds(), b = result == null || result.sound == null ? 0 : result.sound.seconds();
+        if (showsGame) b /= Math.min(1, Math.min(gamePitch, GamePitch.lowest(key)));
         return Math.max(0.1f, Math.max(a, b));
     }
 
-    private void drawWave(Shapes shapes, float[] wave, Pcm pcm, int x, int color, int bright) {
-        shapes.fill(x, waveY + waveH / 2, x + half, waveY + waveH / 2 + 1, 0x30FFFFFF);
+    private void drawWave(Shapes shapes, float[] wave, Pcm pcm, int x, int y, int h, int color, int bright) {
+        shapes.fill(x, y + h / 2, x + half, y + h / 2 + 1, 0x30FFFFFF);
         float position = Playback.position(pcm);
         int played = position < 0 ? 0 : (int) (position / pcm.seconds() * wave.length);
-        shapes.wave(wave, 0.92f / Math.max(0.01f, pcm.peak()), x, waveY + waveH / 2, waveH, color, bright, played);
-        if (position >= 0) shapes.fill(x + played, waveY, x + played + 1, waveY + waveH, 0xFFFFFFFF);
+        shapes.wave(wave, 0.92f / Math.max(0.01f, pcm.peak()), x, y + h / 2, h, color, bright, played);
+        if (position >= 0) shapes.fill(x + played, y, x + played + 1, y + h, 0xFFFFFFFF);
     }
 
     private void drawOriginal(GuiGraphicsExtractor ctx, Shapes shapes) {
@@ -370,9 +407,27 @@ public class RecordScreen extends Screen {
         }
         int w = Math.max(1, Math.round(pcm.seconds() / scale() * half));
         if (originalWave == null || originalWave.length != w) originalWave = Shapes.columns(pcm, w);
-        drawWave(shapes, originalWave, pcm, leftX, 0xFF4C8DFF, 0xFFA9C9FF);
+        drawWave(shapes, originalWave, pcm, leftX, waveY, waveH, 0xFF4C8DFF, 0xFFA9C9FF);
         String length = seconds(pcm.seconds());
         ctx.text(font, length, leftX + half - font.width(length), 36, DARK);
+    }
+
+    /** The same sound at the pitch of the last time it was played. Higher is also faster. */
+    private void drawInGame(GuiGraphicsExtractor ctx, Shapes shapes) {
+        shapes.fill(rightX - 1, gameY - 1, rightX + half + 1, gameY + gameH + 1, 0xFF000000);
+        shapes.fill(rightX, gameY, rightX + half, gameY + gameH, 0xFF20242E);
+        if (inGame == null || mic != null || countdownEnd != 0) {
+            ctx.centeredText(font, Component.literal("How it sounds in the game"), rightX + half / 2, gameY + gameH / 2 - 4, DARK);
+            return;
+        }
+        float seconds = inGame.seconds() / gamePitch;
+        int w = Math.clamp(Math.round(seconds / scale() * half), 1, half);
+        if (gameWave == null || gameWave.length != w) gameWave = Shapes.columns(inGame, w);
+        drawWave(shapes, gameWave, inGame, rightX, gameY, gameH, 0xFFB07CE8, 0xFFE2CCFF);
+        int percent = Math.round((gamePitch - 1) * 100);
+        String about = (percent == 0 ? "Same pitch" : Math.abs(percent) + (percent > 0 ? "% higher" : "% lower")) + ", " + seconds(seconds);
+        // most sounds get quiet at the end, so there's nothing below it
+        ctx.text(font, about, rightX + half - font.width(about) - 2, gameY + 2, GRAY);
     }
 
     private void drawTake(GuiGraphicsExtractor ctx, Shapes shapes) {
@@ -404,7 +459,7 @@ public class RecordScreen extends Screen {
             Pcm pcm = result.sound;
             int w = Math.max(1, Math.round(pcm.seconds() / scale() * half));
             if (takeWave == null || takeWave.length != w) takeWave = Shapes.columns(pcm, w);
-            drawWave(shapes, takeWave, pcm, rightX, isComplete() ? 0xFF4CC26A : 0xFFE0A030, isComplete() ? 0xFFB5F0C4 : 0xFFFFDFA0);
+            drawWave(shapes, takeWave, pcm, rightX, waveY, waveH, isComplete() ? 0xFF4CC26A : 0xFFE0A030, isComplete() ? 0xFFB5F0C4 : 0xFFFFDFA0);
             String length = seconds(pcm.seconds());
             ctx.text(font, length, rightX + half - font.width(length), 36, DARK);
         }

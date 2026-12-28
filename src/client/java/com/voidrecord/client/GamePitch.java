@@ -31,5 +31,12 @@ final class GamePitch {
         return all.isEmpty() ? 1 : all.get((int) (Math.random() * all.size()));
     }
 
+    /** The lowest one that's likely, which also takes the longest. */
+    static float lowest(Identifier key) {
+        float lowest = !SoundKeys.ofSameMob(key).isEmpty() && !key.getPath().endsWith(".step") ? 0.8f : 1;
+        for (float heard : HEARD.getOrDefault(key, List.of())) lowest = Math.min(lowest, heard);
+        return lowest;
+    }
+
     static void clear() { HEARD.clear(); }
 }
