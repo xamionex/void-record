@@ -28,11 +28,14 @@ They're next to the list of sounds, and in [Mod Menu](https://modrinth.com/mod/m
 
 These are only for you:
 
-- **Microphone**, **Test Microphone** and **Microphone Boost**.
+- **Microphone** and **Microphone Boost**. **Record a Test** records up to 10 seconds that nobody else hears, and **Play Back** plays them the way they would sound in the game.
+- **Run Setup Again**: opens the setup from the first start.
 - **Clean-up**: what is taken out of your recordings.
 - **Mute Voice Chat While Recording** (on): others can't hear your attempts in [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat). You're never muted there, so it can't stay muted by accident.
 - **Quiet Game While Recording** (on): your microphone can't pick up the game from your speakers.
 - **Countdown** (off): counts down from 3 before it starts to record.
+
+![The setup, playing back a test](screenshots/setup.png)
 
 These are for everyone in the world. Only the host and operators can change them, here or with `/voidrecord option`:
 
@@ -63,9 +66,9 @@ This also works for recordings that were made with Sound Mimic. Those are cleane
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.7.2+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.8.0+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
-3. Start Minecraft with the **Fabric 26.4.1** profile.
+3. Start Minecraft with the **Fabric 26.4.1** profile. A setup opens on the title screen once, where you can choose and test your microphone. The program argument `--skip-onboarding` turns it off.
 
 To play together, the server or host and everyone who wants to hear the recordings need the mod. Players without it can still join, and hear the normal sounds.
 

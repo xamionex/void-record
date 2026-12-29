@@ -1,0 +1,48 @@
+package com.voidrecord.client;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.MultiLineTextWidget;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
+
+import java.util.Arrays;
+
+/** Opens once when the game starts, to choose a microphone and try it. */
+public class SetupScreen extends PersonalScreen {
+    /** For automated tests and the like. */
+    private static final boolean SKIP = Arrays.asList(FabricLoader.getInstance().getLaunchArguments(false)).contains("--skip-onboarding");
+
+    SetupScreen(Screen parent) {
+        super(parent, Component.translatable("voidrecord.setup"));
+    }
+
+    /** Every tick. Other mods can have something like this too, so it waits until nothing else covers the title screen. */
+    static void openOnce(Minecraft client) {
+        if (SKIP || PersonalOptions.setupDone || client.gui.overlay() != null || !(client.gui.screen() instanceof TitleScreen title)) return;
+        client.gui.setScreen(new SetupScreen(title));
+    }
+
+    @Override
+    protected void addTitle() {
+        LinearLayout header = LinearLayout.vertical().spacing(4);
+        header.defaultCellSetting().alignHorizontallyCenter();
+        header.addChild(new StringWidget(title, font));
+        header.addChild(new MultiLineTextWidget(Component.translatable("voidrecord.setup.description"), font).setMaxWidth(width - 20).setCentered(true));
+        header.arrangeElements();
+        layout.setHeaderHeight(header.getHeight() + 16);
+        layout.addToHeader(header);
+    }
+
+    @Override
+    protected void addOptions() { addPersonalOptions(); }
+
+    @Override
+    public void onClose() {
+        PersonalOptions.setupDone = true; // saved with all others when this closes
+        super.onClose();
+    }
+}

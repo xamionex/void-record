@@ -19,6 +19,8 @@ public final class PersonalOptions {
     static int boost = 100;
     static Cleaner.Mode cleaning = Cleaner.Mode.NOISE_AND_TRIM;
     static boolean muteVoiceChat = true, quietGame = true, countdown = false;
+    /** Has this player seen the setup already? */
+    static boolean setupDone;
 
     private PersonalOptions() {}
 
@@ -32,6 +34,7 @@ public final class PersonalOptions {
             cleaning = Cleaner.Mode.valueOf(saved.getProperty("cleaning", cleaning.name()));
             muteVoiceChat = Boolean.parseBoolean(saved.getProperty("mute_voice_chat", "true"));
             quietGame = Boolean.parseBoolean(saved.getProperty("quiet_game", "true"));
+            setupDone = Boolean.parseBoolean(saved.getProperty("setup_done", "false"));
             countdown = Boolean.parseBoolean(saved.getProperty("countdown", "false"));
         } catch (IOException | IllegalArgumentException e) {
             VoidRecord.LOGGER.warn("Could not read {}", FILE, e);
@@ -46,6 +49,7 @@ public final class PersonalOptions {
         saved.setProperty("mute_voice_chat", String.valueOf(muteVoiceChat));
         saved.setProperty("quiet_game", String.valueOf(quietGame));
         saved.setProperty("countdown", String.valueOf(countdown));
+        saved.setProperty("setup_done", String.valueOf(setupDone));
         try {
             Files.createDirectories(FILE.getParent());
             try (var out = Files.newBufferedWriter(FILE)) {

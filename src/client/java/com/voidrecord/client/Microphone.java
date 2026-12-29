@@ -27,16 +27,13 @@ public final class Microphone {
 
     private final float[] samples;
     private final float[] levels;
-    private final boolean endless;
     private volatile int length;
     private volatile float level;
     private volatile boolean stopped, failed;
 
-    /** @param endless only for the level, without keeping what it hears */
-    private Microphone(int seconds, boolean endless) {
+    private Microphone(int seconds) {
         this.samples = new float[Take.RATE * seconds];
         this.levels = new float[LEVELS * seconds];
-        this.endless = endless;
     }
 
     /** Names of all microphones, the way OpenAL knows them. */
@@ -46,12 +43,10 @@ public final class Microphone {
     }
 
     static Microphone record(int seconds) {
-        Microphone mic = start(new Microphone(seconds, false));
+        Microphone mic = start(new Microphone(seconds));
         setQuiet(PersonalOptions.quietGame);
         return mic;
     }
-
-    static Microphone test() { return start(new Microphone(1, true)); }
 
     private static Microphone start(Microphone mic) {
         if (current != null) current.stop();
@@ -112,14 +107,13 @@ public final class Microphone {
 
     private void add(short[] buffer) {
         float boost = PersonalOptions.boost / 100f, peak = 0;
-        int start = endless ? 0 : length;
+        int start = length;
         for (int i = 0; i < buffer.length; i++) {
             float s = Math.clamp(buffer[i] / 32768f * boost, -1f, 1f);
             samples[start + i] = s;
             peak = Math.max(peak, Math.abs(s));
         }
         level = peak;
-        if (endless) return;
         levels[start / buffer.length] = peak;
         length = start + buffer.length;
     }
@@ -134,7 +128,7 @@ public final class Microphone {
 
     boolean failed() { return failed; }
 
-    boolean isFull() { return !endless && length >= samples.length; }
+    boolean isFull() { return length >= samples.length; }
 
     float level() { return level; }
 
