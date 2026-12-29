@@ -6,7 +6,7 @@ It's the counterpart of [Void Draw](https://github.com/xamionex/void-draw), wher
 
 ![Recording the sound of a pig, with the original on the left and the imitation on the right](screenshots/recorder.png)
 
-The first time you hear something that nobody has recorded yet, the recorder opens. Listen to the original, press **Record** and make the sound yourself. Buzzing, silence and clicks before and after it are cut off, and noise is taken out. Once it's close enough to the original, press **Complete**, and that's how it sounds for everyone, **forever**. When several of you hear it, the one who is closest to it gets to record it. While you record something, nobody else can record the same sound, and the others see **\<Voicing>** above your name.
+The first time you hear something that nobody has recorded yet, the recorder opens. Listen to the original, press **Record** and make the sound yourself. Buzzing, silence and clicks before and after it are cut off, and noise is taken out. Once it's close enough to the original, press **Complete**, and that's how it sounds for everyone. When several of you hear it, the one who is closest to it gets to record it. While you record something, nobody else can record the same sound, and the others see **\<Voicing>** above your name.
 
 ![Recording a cow](screenshots/recording.png)
 
@@ -63,7 +63,7 @@ This also works for recordings that were made with Sound Mimic. Those are cleane
 
 1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-1.7.1+26.4.1.jar`** from the [latest release](../../releases/latest)
+   - **`void-record-1.7.2+26.4.1.jar`** from the [latest release](../../releases/latest)
    - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for 26.4.1
 3. Start Minecraft with the **Fabric 26.4.1** profile.
 

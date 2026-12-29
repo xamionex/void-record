@@ -3,7 +3,7 @@
   "id": "voidrecord",
   "version": "${version}",
   "name": "Void Record",
-  "description": "The world starts out silent. The first time you hear something, you make its sound with your microphone, for everyone, forever.",
+  "description": "The world starts out silent. The first time you hear something, you make its sound with your microphone, for everyone.",
   "authors": ["You & friends"],
   "license": "MIT",
   "icon": "assets/voidrecord/icon.png",

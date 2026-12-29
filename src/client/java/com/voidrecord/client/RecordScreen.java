@@ -363,7 +363,7 @@ public class RecordScreen extends Screen {
         String progress = fromList ? null : Hearing.progress();
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
-        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this - forever.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
+        ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
         shapes.fill(middle, 34, middle + 1, showsGame ? gameY + gameH + 1 : waveY + waveH + 48, 0x60FFFFFF);
         if (showsOriginal()) ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
