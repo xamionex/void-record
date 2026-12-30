@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.style.Styles;
 import com.voidrecord.RecordOption;
 import com.voidrecord.audio.Effect;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -140,7 +141,7 @@ public class EffectOptionsScreen extends Screen {
         @Override public int getRowWidth() { return getWidth() - 11; }
         @Override protected int scrollBarX() { return getRight() - 6; }
         @Override protected void extractListSeparators(GuiGraphicsExtractor ctx) {}
-        @Override protected void extractListBackground(GuiGraphicsExtractor ctx) { ctx.fill(getX(), getY(), getRight(), getBottom(), 0x60000000); }
+        @Override protected void extractListBackground(GuiGraphicsExtractor ctx) { ctx.fill(getX(), getY(), getRight(), getBottom(), Styles.panel(0x60000000)); }
     }
 
     private final class Row extends ContainerObjectSelectionList.Entry<Row> {
@@ -177,12 +178,12 @@ public class EffectOptionsScreen extends Screen {
         protected void extractContents(GuiGraphicsExtractor ctx) {
             boolean on = selected.contains(kind);
             int x = getX(), y = getY(), text = x + 6;
-            ctx.fill(x, y, getRight(), getBottom(), on ? 0xFFFFFF55 : active && (isHovered() || isFocused()) ? 0xFFAAAAAA : 0xFF555555);
-            ctx.fill(x + 1, y + 1, getRight() - 1, getBottom() - 1, 0xFF20242E);
+            ctx.fill(x, y, getRight(), getBottom(), on ? Styles.mark(0xFFFFFF55) : active && (isHovered() || isFocused()) ? Styles.text(0xFFAAAAAA) : Styles.line(0xFF555555));
+            ctx.fill(x + 1, y + 1, getRight() - 1, getBottom() - 1, Styles.solid(0xFF20242E));
             if (active) {
-                ctx.fill(x + 4, y + 4, x + 12, y + 12, 0xFFAAAAAA);
-                ctx.fill(x + 5, y + 5, x + 11, y + 11, 0xFF000000);
-                if (on) ctx.fill(x + 6, y + 6, x + 10, y + 10, 0xFFFFFF55);
+                ctx.fill(x + 4, y + 4, x + 12, y + 12, Styles.text(0xFFAAAAAA));
+                ctx.fill(x + 5, y + 5, x + 11, y + 11, Styles.solid(0xFF000000));
+                if (on) ctx.fill(x + 6, y + 6, x + 10, y + 10, Styles.mark(0xFFFFFF55));
                 text = x + 17;
             }
             ctx.text(font, getMessage(), text, y + 4, on ? 0xFFFFFF55 : 0xFFFFFFFF);

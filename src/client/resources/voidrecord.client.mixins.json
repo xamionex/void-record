@@ -7,7 +7,12 @@
     "EntityRendererMixin",
     "SoundBufferLibraryMixin",
     "SoundEngineMixin",
-    "SoundManagerAccessor"
+    "SoundManagerAccessor",
+    "StyleCursorMixin",
+    "StyleGraphicsMixin",
+    "StyleScreenMixin",
+    "StyleTextMixin",
+    "StyleTooltipAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,6 +2,7 @@ package com.voidrecord.client;
 
 import com.voidrecord.audio.Effect;
 import com.voidrecord.audio.Effects;
+import com.voidrecord.client.style.Styles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -126,7 +127,7 @@ final class EffectsPanel {
         @Override public int getRowWidth() { return getWidth() - 7; }
         @Override protected int scrollBarX() { return getRight() - 6; }
         @Override protected void extractListSeparators(GuiGraphicsExtractor ctx) {}
-        @Override protected void extractListBackground(GuiGraphicsExtractor ctx) { ctx.fill(getX(), getY(), getRight(), getBottom(), 0x60000000); }
+        @Override protected void extractListBackground(GuiGraphicsExtractor ctx) { ctx.fill(getX(), getY(), getRight(), getBottom(), Styles.panel(0x60000000)); }
 
         @Override
         public void extractWidgetRenderState(GuiGraphicsExtractor ctx) {
@@ -178,9 +179,9 @@ final class EffectsPanel {
         public void extractContent(GuiGraphicsExtractor ctx, boolean hovered) {
             int x = getX() + 1, y = getY();
             if (!isKind()) {
-                int color = index == selected ? 0xFFFFFF55 : hovered ? 0xFFAAAAAA : 0xFF555555;
+                int color = index == selected ? Styles.mark(0xFFFFFF55) : hovered ? Styles.text(0xFFAAAAAA) : Styles.line(0xFF555555);
                 ctx.fill(getX(), y, getX() + getWidth(), y + getHeight() - 1, color);
-                ctx.fill(getX() + 1, y + 1, getX() + getWidth() - 1, y + getHeight() - 2, 0xFF20242E);
+                ctx.fill(getX() + 1, y + 1, getX() + getWidth() - 1, y + getHeight() - 2, Styles.solid(0xFF20242E));
                 ctx.text(Minecraft.getInstance().font, Component.literal(index + 1 + ". " + effects.get(index).kind().title), getX() + 4, y + 3, index == selected ? 0xFFFFFF55 : 0xFFFFFFFF);
                 x = getX() + 4;
                 y += TITLE;

@@ -1,8 +1,11 @@
 package com.voidrecord.client;
 
 import com.voidrecord.RecordOption;
+import com.voidrecord.client.style.StyleScreen;
+import com.voidrecord.client.style.Tutorial;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -20,8 +23,13 @@ public class OptionsScreen extends PersonalScreen {
     @Override
     protected void addOptions() {
         list.addHeader(text("personal"));
+        list.addSmall(StyleScreen.styleButton(150), StyleScreen.themeButton(150));
         addPersonalOptions();
-        add(Button.builder(text("setup"), b -> minecraft.gui.setScreen(new SetupScreen(new OptionsScreen(lastScreen)))).width(310).build(), "setup");
+        Button setup = Button.builder(text("setup"), b -> minecraft.gui.setScreen(new SetupScreen(new OptionsScreen(lastScreen)))).width(150).tooltip(Tooltip.create(text("setup.description"))).build();
+        list.addSmall(setup, Tutorial.againButton(150, PersonalOptions.tutorialDone, () -> {
+            PersonalOptions.tutorialDone = false;
+            PersonalOptions.save();
+        }));
 
         boolean active = ClientOptions.isActive(), canChange = ClientOptions.editable();
         list.addHeader(text(canChange ? "everyone" : active ? "host_only" : "no_world"));

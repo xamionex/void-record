@@ -1,5 +1,7 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.style.Styles;
+import com.voidrecord.client.style.Tutorial;
 import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.Voice;
@@ -10,8 +12,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
@@ -23,7 +27,7 @@ import java.util.concurrent.CompletableFuture;
 /** The recorder: the original sound on the left, yours on the right. */
 public class RecordScreen extends Screen {
     private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55, RED = 0xFFFF5555, GRAY = 0xFFCCCCCC, DARK = 0xFFAAAAAA;
-    private static final String HINT = "O = play original  |  R = record  |  P = play yours", GAME_HINT = HINT + "  |  G = in the game";
+    private static final String HINT = "Q = play original  |  R = record  |  F = play yours", GAME_HINT = HINT + "  |  V = in the game";
     private static final int COUNTDOWN = 3;
 
     /**
@@ -49,6 +53,8 @@ public class RecordScreen extends Screen {
     private Microphone mic;
     private long countdownEnd;
     private boolean closed, micFailed;
+    /** Only the first time, or null. */
+    private Tutorial tutorial;
 
     // layout
     /** Not enough space for the long labels. */
@@ -132,6 +138,21 @@ public class RecordScreen extends Screen {
             }).bounds(middle - 126, height - 26, 66, 20).build());
         }
         refresh();
+        if (tutorial == null && !SetupScreen.SKIP && !PersonalOptions.tutorialDone) tutorial = createTutorial();
+    }
+
+    private Tutorial createTutorial() {
+        Tutorial t = new Tutorial(this, font, () -> {
+            PersonalOptions.tutorialDone = true;
+            PersonalOptions.save();
+        });
+        t.add("original", () -> new ScreenRectangle(leftX, 34, half, waveY + waveH + 26 - 34));
+        t.add("record", () -> recordButton.getRectangle());
+        t.add(required() > 0 ? "yours" : "yours_free", () -> new ScreenRectangle(rightX, 34, half, waveY + waveH + 26 - 34));
+        if (showsGame) t.add("in_game", () -> new ScreenRectangle(rightX, waveY + waveH + 32, half, gameY + gameH - waveY - waveH - 32));
+        t.add("effects", () -> roomy ? new ScreenRectangle(width - EffectsPanel.WIDTH - 8, 34, EffectsPanel.WIDTH, height - 42) : new ScreenRectangle(middle - 126, height - 26, 66, 20));
+        t.add("later", () -> new ScreenRectangle(middle - (roomy ? 92 : 58), height - 26, 184, 20));
+        return t.add("do_over", () -> null);
     }
 
     private boolean hasGameEffects() { return !ClientTakes.isSteady(steady); }
@@ -338,12 +359,23 @@ public class RecordScreen extends Screen {
     }
 
     @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return tutorial != null && tutorial.mouseClicked(event, doubleClick) || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        return tutorial != null && tutorial.mouseScrolled(mx, my) || super.mouseScrolled(mx, my, dx, dy);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
+        if (tutorial != null && tutorial.keyPressed(event)) return true;
         switch (event.shortcutKey()) {
             case 'r' -> toggleRecording();
-            case 'o' -> { if (playButton.active) playOriginal(); }
-            case 'p' -> { if (playTakeButton.active) playTake(); }
-            case 'g' -> { if (playGameButton != null && playGameButton.active) playInGame(); }
+            case 'q' -> { if (playButton.active) playOriginal(); }
+            case 'f' -> { if (playTakeButton.active) playTake(); }
+            case 'v' -> { if (playGameButton != null && playGameButton.active) playInGame(); }
             default -> { return super.keyPressed(event); }
         }
         return true;
@@ -364,12 +396,12 @@ public class RecordScreen extends Screen {
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
         ctx.centeredText(font, Component.literal("Everyone in this world will hear it like this.").withStyle(ChatFormatting.GRAY), middle, 18, 0xFFFFFFFF);
-        shapes.fill(middle, 34, middle + 1, showsGame ? gameY + gameH + 1 : waveY + waveH + 48, 0x60FFFFFF);
+        shapes.fill(middle, 34, middle + 1, showsGame ? gameY + gameH + 1 : waveY + waveH + 48, Styles.line(0x60FFFFFF));
         if (showsOriginal()) ctx.text(font, "Original:", leftX, 36, GRAY);
         ctx.text(font, "Yours:", rightX, 36, GRAY);
         for (int x : showsOriginal() ? new int[]{leftX, rightX} : new int[]{rightX}) {
-            shapes.fill(x - 1, waveY - 1, x + half + 1, waveY + waveH + 1, 0xFF000000);
-            shapes.fill(x, waveY, x + half, waveY + waveH, 0xFF20242E);
+            shapes.fill(x - 1, waveY - 1, x + half + 1, waveY + waveH + 1, Styles.line(0xFF000000));
+            shapes.fill(x, waveY, x + half, waveY + waveH, Styles.solid(0xFF20242E));
         }
         if (showsOriginal()) drawOriginal(ctx, shapes);
         drawTake(ctx, shapes);
@@ -377,6 +409,7 @@ public class RecordScreen extends Screen {
         if (showsGame) drawInGame(ctx, shapes);
         String hint = showsGame && font.width(GAME_HINT) <= middle * 2 - 8 ? GAME_HINT : HINT;
         ctx.centeredText(font, Component.literal(hint), middle, height - 38, DARK);
+        if (tutorial != null) tutorial.draw(ctx);
     }
 
     private void drawScore(GuiGraphicsExtractor ctx) {
@@ -398,11 +431,11 @@ public class RecordScreen extends Screen {
     }
 
     private void drawWave(Shapes shapes, float[] wave, Pcm pcm, int x, int y, int h, int color, int bright) {
-        shapes.fill(x, y + h / 2, x + half, y + h / 2 + 1, 0x30FFFFFF);
+        shapes.fill(x, y + h / 2, x + half, y + h / 2 + 1, Styles.line(0x30FFFFFF));
         float position = Playback.position(pcm);
         int played = position < 0 ? 0 : (int) (position / pcm.seconds() * wave.length);
-        shapes.wave(wave, 0.92f / Math.max(0.01f, pcm.peak()), x, y + h / 2, h, color, bright, played);
-        if (position >= 0) shapes.fill(x + played, y, x + played + 1, y + h, 0xFFFFFFFF);
+        shapes.wave(wave, 0.92f / Math.max(0.01f, pcm.peak()), x, y + h / 2, h, Styles.mark(color), Styles.mark(bright), played);
+        if (position >= 0) shapes.fill(x + played, y, x + played + 1, y + h, Styles.text(0xFFFFFFFF));
     }
 
     private void drawOriginal(GuiGraphicsExtractor ctx, Shapes shapes) {
@@ -420,8 +453,8 @@ public class RecordScreen extends Screen {
 
     /** The same sound at the pitch and volume of the last time it was played. Higher is also faster. */
     private void drawInGame(GuiGraphicsExtractor ctx, Shapes shapes) {
-        shapes.fill(rightX - 1, gameY - 1, rightX + half + 1, gameY + gameH + 1, 0xFF000000);
-        shapes.fill(rightX, gameY, rightX + half, gameY + gameH, 0xFF20242E);
+        shapes.fill(rightX - 1, gameY - 1, rightX + half + 1, gameY + gameH + 1, Styles.line(0xFF000000));
+        shapes.fill(rightX, gameY, rightX + half, gameY + gameH, Styles.solid(0xFF20242E));
         if (inGame == null || mic != null || countdownEnd != 0) {
             ctx.centeredText(font, Component.literal("How it sounds in the game"), rightX + half / 2, gameY + gameH / 2 - 4, DARK);
             return;

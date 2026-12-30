@@ -1,7 +1,9 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.style.StyleScreen;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.layouts.LinearLayout;
@@ -11,10 +13,10 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Arrays;
 
-/** Opens once when the game starts, to choose a microphone and try it. */
+/** Opens once when the game starts, to choose a microphone and try it, and then a style. */
 public class SetupScreen extends PersonalScreen {
     /** For automated tests and the like. */
-    private static final boolean SKIP = Arrays.asList(FabricLoader.getInstance().getLaunchArguments(false)).contains("--skip-onboarding");
+    static final boolean SKIP = Arrays.asList(FabricLoader.getInstance().getLaunchArguments(false)).contains("--skip-onboarding");
 
     SetupScreen(Screen parent) {
         super(parent, Component.translatable("voidrecord.setup"));
@@ -41,8 +43,14 @@ public class SetupScreen extends PersonalScreen {
     protected void addOptions() { addPersonalOptions(); }
 
     @Override
+    protected void addFooter() { layout.addToFooter(Button.builder(Component.translatable("voidrecord.setup.next"), b -> onClose()).width(200).build()); }
+
+    @Override
     public void onClose() {
-        PersonalOptions.setupDone = true; // saved with all others when this closes
-        super.onClose();
+        minecraft.gui.setScreen(new StyleScreen(title, new SetupScreen(lastScreen), () -> {
+            PersonalOptions.setupDone = true;
+            PersonalOptions.save();
+            minecraft.gui.setScreen(lastScreen);
+        }));
     }
 }

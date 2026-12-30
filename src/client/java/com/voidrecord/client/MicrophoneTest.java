@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.style.Styles;
 import com.voidrecord.audio.Cleaner;
 import com.voidrecord.audio.Pcm;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,8 +35,8 @@ final class MicrophoneTest {
                 if (!isRecording()) return;
                 shown = Math.max(mic.level(), shown * 0.93f);
                 int full = getWidth() - 8, loud = Math.round(shown * full);
-                ctx.fill(getX() + 4, getY() + 15, getX() + 4 + full, getY() + 17, 0xFF000000);
-                ctx.fill(getX() + 4, getY() + 15, getX() + 4 + loud, getY() + 17, shown > 0.95f ? 0xFFFF5555 : shown > 0.1f ? 0xFF55FF55 : 0xFFFFFF55);
+                ctx.fill(getX() + 4, getY() + 15, getX() + 4 + full, getY() + 17, Styles.line(0xFF000000));
+                ctx.fill(getX() + 4, getY() + 15, getX() + 4 + loud, getY() + 17, Styles.mark(shown > 0.95f ? 0xFFFF5555 : shown > 0.1f ? 0xFF55FF55 : 0xFFFFFF55));
             }
         };
         button.setTooltip(Tooltip.create(PersonalScreen.text("test.description")));

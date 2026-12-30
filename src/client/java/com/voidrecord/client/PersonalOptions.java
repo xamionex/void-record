@@ -2,6 +2,7 @@ package com.voidrecord.client;
 
 import com.voidrecord.VoidRecord;
 import com.voidrecord.audio.Cleaner;
+import com.voidrecord.client.style.Styles;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -21,6 +22,8 @@ public final class PersonalOptions {
     static boolean muteVoiceChat = true, quietGame = true, countdown = false;
     /** Has this player seen the setup already? */
     static boolean setupDone;
+    /** Has this player finished or skipped the tutorial of the recorder? */
+    static boolean tutorialDone;
 
     private PersonalOptions() {}
 
@@ -35,13 +38,15 @@ public final class PersonalOptions {
             muteVoiceChat = Boolean.parseBoolean(saved.getProperty("mute_voice_chat", "true"));
             quietGame = Boolean.parseBoolean(saved.getProperty("quiet_game", "true"));
             setupDone = Boolean.parseBoolean(saved.getProperty("setup_done", "false"));
+            tutorialDone = Boolean.parseBoolean(saved.getProperty("tutorial_done", "false"));
+            Styles.read(saved);
             countdown = Boolean.parseBoolean(saved.getProperty("countdown", "false"));
         } catch (IOException | IllegalArgumentException e) {
             VoidRecord.LOGGER.warn("Could not read {}", FILE, e);
         }
     }
 
-    static void save() {
+    public static void save() {
         Properties saved = new Properties();
         saved.setProperty("microphone", microphone);
         saved.setProperty("boost", String.valueOf(boost));
@@ -50,6 +55,8 @@ public final class PersonalOptions {
         saved.setProperty("quiet_game", String.valueOf(quietGame));
         saved.setProperty("countdown", String.valueOf(countdown));
         saved.setProperty("setup_done", String.valueOf(setupDone));
+        saved.setProperty("tutorial_done", String.valueOf(tutorialDone));
+        Styles.write(saved);
         try {
             Files.createDirectories(FILE.getParent());
             try (var out = Files.newBufferedWriter(FILE)) {
