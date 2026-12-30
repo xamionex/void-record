@@ -1,6 +1,7 @@
 # Void Record
 
 A Fabric mod for **Minecraft 26.4 and 26.4.1**.  
+It's written by AI.  
 The world starts out silent, and you and your friends make all of its sounds with your microphones.
 
 It goes together with [Void Paint](https://github.com/xamionex/void-paint), where you paint the world.  
