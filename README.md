@@ -2,7 +2,7 @@
 
 A Minecraft mod (Fabric, **Minecraft 26.4.1**) where the world starts out silent and you and your friends make all of its sounds with your microphones.
 
-It's the counterpart of [Void Draw](https://github.com/xamionex/void-draw), where you paint the world, and both work together.
+It's the counterpart of [Void Paint](https://github.com/xamionex/void-paint), where you paint the world, and both work together.
 
 ![Recording the sound of a pig, with the original on the left and the imitation on the right](screenshots/recorder.png)
 

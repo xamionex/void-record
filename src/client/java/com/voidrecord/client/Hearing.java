@@ -40,7 +40,7 @@ public final class Hearing {
     private static final int MAX_MISSED = 8;
     /** Thunder and other sounds that are louder than this are meant for everyone, so they're never too far away. */
     private static final float EVERYWHERE = 4;
-    /** Other mods can open screens of their own at the same time, like Void Draw. Those come first. */
+    /** Other mods can open screens of their own at the same time, like Void Paint. Those come first. */
     private static final int WAIT_TICKS = 8;
 
     private static final Set<Identifier> HEARD = new LinkedHashSet<>();

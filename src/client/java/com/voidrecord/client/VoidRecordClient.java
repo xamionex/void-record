@@ -52,7 +52,7 @@ public class VoidRecordClient implements ClientModInitializer {
 
     /**
      * Below all other buttons of the pause menu, or in the corner if there's no space.
-     * Void Draw has a button there too, so both share a row.
+     * Void Paint has a button there too, so both share a row.
      */
     private static void addButton(Minecraft client, PauseScreen screen) {
         int bottom = 0;
