@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.voidrecord.test.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": [
+    "HudAccessor",
+    "SoundEngineInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

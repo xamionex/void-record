@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "voidrecord-test",
+  "version": "1.0.0",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["com.voidrecord.test.VoidRecordClientTest"],
+    "voicechat": ["com.voidrecord.test.VoiceListener"]
+  },
+  "mixins": [
+    { "config": "voidrecord-test.mixins.json", "environment": "client" },
+    { "config": "voidrecord-speed.mixins.json", "environment": "client" }
+  ]
+}
