@@ -103,8 +103,9 @@ Only the host and operators can change them, here or with `/voidrecord option`:
 - **Record** (Sounds Near You): which sounds open the recorder.  
   The others are **Sounds You Can See** and **Only Your Own Actions**.
 - **Near Means** (16 blocks): how far away those sounds can be.
-- **Break Between Sounds** (5 seconds): how long the recorder stays closed after each sound.  
-  New sounds stay silent during that time, and ask the next time you hear them.
+- **Break Between Sounds** (off): how long the recorder stays closed after each sound.  
+  Without a break, the sounds that you heard while it was open come right after.  
+  During a break, new sounds stay silent and ask the next time you hear them.
 - **Invulnerable While Recording** (on): players can't be hurt while they have the recorder open.
 - **Silence Unrecorded Sounds** (on): turn it off to hear the normal sounds until someone records them.
 - **Music, Discs and Menus** (off): whether those have to be recorded too.
