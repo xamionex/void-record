@@ -1,5 +1,7 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.SoundCompat;
 import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.net.Payloads;
@@ -78,7 +80,7 @@ public final class Hearing {
     /** The game is about to play this. @return whether it has to stay silent */
     public static boolean onPlay(SoundInstance instance) {
         Minecraft client = Minecraft.getInstance();
-        Identifier key = instance.getIdentifier();
+        Identifier key = SoundCompat.key(instance);
         if (!ClientOptions.isActive() || client.level == null || instance instanceof Playback.Preview || !SoundKeys.isValid(key)) return false;
         Sound sound = instance.getSound();
         if (sound.getLocation().getPath().equals("empty")) return false;
@@ -93,7 +95,7 @@ public final class Hearing {
     /** Must this be silent although the game goes on playing it? */
     public static boolean isMutedLoop(SoundInstance instance) {
         if (!(instance instanceof TickableSoundInstance) || !ClientOptions.isActive() || !ClientOptions.is(RecordOption.SILENCE_UNRECORDED)) return false;
-        Identifier key = instance.getIdentifier();
+        Identifier key = SoundCompat.key(instance);
         return !ClientTakes.hasArrived(key) && SoundKeys.isValid(key)
                 && (ClientTakes.isRecorded(key) || ClientOptions.is(RecordOption.INCLUDE_MUSIC_AND_MENUS) || !SoundKeys.isMusicOrMenu(key));
     }
@@ -102,14 +104,14 @@ public final class Hearing {
     public static void notice(SoundInstance instance) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        Identifier key = instance.getIdentifier();
+        Identifier key = SoundCompat.key(instance);
         if (!client.isSameThread() || player == null || ClientTakes.isRecorded(key) || !isAudible(client, instance) || !isWanted(key)) return;
         HEARD.add(key);
         if (!player.isAlive() || player.isSpectator() || isSnoozed(key) || !matches(client, instance)) return;
         float distance = isEverywhere(instance) ? 0 : (float) player.getEyePosition().distanceTo(position(instance));
         if (isBusy(client)) {
             // whoever opens a chest is usually the closest one to it, so the server has to know about them before it's closed
-            boolean soon = waiting == null && client.gui.screen() instanceof AbstractContainerScreen;
+            boolean soon = waiting == null && ClientCompat.screen() instanceof AbstractContainerScreen;
             if (MISSED.put(key, distance) == null && soon && ClientPlayNetworking.canSend(Payloads.Heard.ID)) ClientPlayNetworking.send(new Payloads.Heard(key, distance, false));
             if (MISSED.size() > MAX_MISSED) MISSED.remove(MISSED.keySet().iterator().next());
         } else if (Util.getMillis() >= quietUntil) ask(key, distance);
@@ -124,9 +126,9 @@ public final class Hearing {
 
     private static boolean isAudible(Minecraft client, SoundInstance instance) {
         float volume = instance.getVolume();
-        if (volume <= 0 || client.options.getFinalSoundSourceVolume(instance.getSource()) <= 0) return false;
+        if (volume <= 0 || SoundCompat.isOff(instance.getSource())) return false;
         return isEverywhere(instance) || client.player != null
-                && client.player.getEyePosition().distanceTo(position(instance)) < instance.getSound().getAttenuationDistance(volume);
+                && client.player.getEyePosition().distanceTo(position(instance)) < SoundCompat.reach(instance.getSound(), volume);
     }
 
     /** There is nothing to imitate for some sounds. */
@@ -135,7 +137,7 @@ public final class Hearing {
     private static boolean isSnoozed(Identifier key) { return Math.max(snoozedUntil.getOrDefault(key, 0L), passedUntil.getOrDefault(key, 0L)) > Util.getMillis(); }
 
     private static boolean isBusy(Minecraft client) {
-        return client.gui.screen() != null || client.gui.overlay() != null || waiting != null || Util.getMillis() < askedUntil;
+        return ClientCompat.screen() != null || ClientCompat.isLoading() || waiting != null || Util.getMillis() < askedUntil;
     }
 
     private static boolean matches(Minecraft client, SoundInstance instance) {
@@ -166,7 +168,7 @@ public final class Hearing {
     private static boolean isOwn(LocalPlayer player, SoundInstance instance, Vec3 at) {
         if (isEverywhere(instance)) return instance.getSource() == SoundSource.PLAYERS;
         if (target != null && Util.getMillis() - targetTime < 600 && target.distanceTo(at) < 2) return true;
-        return (instance.getSource() == SoundSource.PLAYERS || instance.getIdentifier().getPath().startsWith("block.")) && player.position().distanceTo(at) < 1.6;
+        return (instance.getSource() == SoundSource.PLAYERS || SoundCompat.key(instance).getPath().startsWith("block.")) && player.position().distanceTo(at) < 1.6;
     }
 
     private static void ask(Identifier key, float distance) {
@@ -187,12 +189,12 @@ public final class Hearing {
         if (waiting != null) waiting.cancel(); // only one at a time
         waiting = null;
         Minecraft client = Minecraft.getInstance();
-        client.gui.setScreen(null);
+        ClientCompat.open(null);
         long left = passedUntil.getOrDefault(key, 0L) - Util.getMillis();
         if (left > 0) {
             long seconds = left / 1000 + 1;
-            client.gui.hud.setOverlayMessage(Component.literal(String.format("You let someone else record %s. You can again in %d:%02d.",
-                    SoundKeys.displayName(key), seconds / 60, seconds % 60)).withStyle(ChatFormatting.GRAY), false);
+            ClientCompat.overlay(Component.literal(String.format("You let someone else record %s. You can again in %d:%02d.",
+                    SoundKeys.displayName(key), seconds / 60, seconds % 60)).withStyle(ChatFormatting.GRAY));
             return;
         }
         chosen = key;
@@ -241,7 +243,7 @@ public final class Hearing {
     static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null) return;
-        if (player.getCurrentSwing() != null || client.options.keyAttack.isDown() || client.options.keyUse.isDown()) {
+        if (ClientCompat.isSwinging(player) || client.options.keyAttack.isDown() || client.options.keyUse.isDown()) {
             if (client.hitResult != null && client.hitResult.getType() != HitResult.Type.MISS) {
                 target = client.hitResult.getLocation();
                 targetTime = Util.getMillis();
@@ -254,12 +256,12 @@ public final class Hearing {
         if (!player.isAlive()) {
             waiting.cancel();
             waiting = null;
-        } else if (client.gui.screen() != null) {
+        } else if (ClientCompat.screen() != null) {
             waited = 0;
         } else if (waited++ >= WAIT_TICKS) {
             RecordScreen screen = waiting;
             waiting = null;
-            client.gui.setScreen(screen);
+            ClientCompat.open(screen);
         }
     }
 

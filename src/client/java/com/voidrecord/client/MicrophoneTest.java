@@ -1,13 +1,12 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.ModButton;
 import com.voidrecord.client.style.Styles;
 import com.voidrecord.audio.Cleaner;
 import com.voidrecord.audio.Pcm;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-
-import java.util.function.Consumer;
 
 /** Two buttons, one to record something and one to listen to it. */
 final class MicrophoneTest {
@@ -22,16 +21,16 @@ final class MicrophoneTest {
     private boolean nothingHeard;
 
     Button recordButton() {
-        TestButton button = new TestButton(b -> {
+        TestButton button = new TestButton(() -> {
             if (isRecording()) stop();
             else start();
         }) {
             private float shown;
 
             @Override
-            protected void extractContents(GuiGraphicsExtractor ctx) {
+            protected void draw(Graphics ctx) {
                 setMessage(isRecording() ? PersonalScreen.text("test.on").copy().append(String.format(" (%.1f s)", mic.seconds())) : PersonalScreen.text(mic != null ? "test.failed" : "test"));
-                super.extractContents(ctx);
+                super.draw(ctx);
                 if (!isRecording()) return;
                 shown = Math.max(mic.level(), shown * 0.93f);
                 int full = getWidth() - 8, loud = Math.round(shown * full);
@@ -44,15 +43,15 @@ final class MicrophoneTest {
     }
 
     Button playButton() {
-        TestButton button = new TestButton(b -> {
+        TestButton button = new TestButton(() -> {
             if (isPlaying()) Playback.stop();
             else play();
         }) {
             @Override
-            protected void extractContents(GuiGraphicsExtractor ctx) {
+            protected void draw(Graphics ctx) {
                 active = recorded != null && !isRecording();
                 setMessage(PersonalScreen.text(isPlaying() ? "test.stop" : nothingHeard ? "test.nothing" : "test.play"));
-                super.extractContents(ctx);
+                super.draw(ctx);
             }
         };
         button.active = false;
@@ -99,9 +98,15 @@ final class MicrophoneTest {
         Playback.stop();
     }
 
-    private abstract static class TestButton extends Button.Plain {
-        TestButton(Consumer<Button> press) {
-            super(0, 0, 150, 20, PersonalScreen.text("test"), press::accept, DEFAULT_NARRATION);
+    private abstract static class TestButton extends ModButton {
+        private final Runnable press;
+
+        TestButton(Runnable press) {
+            super(0, 0, 150, 20, PersonalScreen.text("test"));
+            this.press = press;
         }
+
+        @Override
+        protected void pressed() { press.run(); }
     }
 }

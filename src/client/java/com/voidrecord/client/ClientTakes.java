@@ -1,10 +1,10 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.SoundCompat;
 import com.voidrecord.RecordOption;
 import com.voidrecord.Voice;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
-import com.voidrecord.client.mixin.SoundManagerAccessor;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -36,7 +36,7 @@ public final class ClientTakes {
     static Set<Identifier> recorded() { return VOICES.keySet(); }
 
     /** What to play instead of the normal sound, or null. */
-    public static Identifier fileFor(SoundInstance instance) { return FILES.get(instance.getIdentifier()); }
+    public static Identifier fileFor(SoundInstance instance) { return FILES.get(SoundCompat.key(instance)); }
 
     static int age(Identifier key) { return AGES.getOrDefault(key, 0); }
 
@@ -60,7 +60,7 @@ public final class ClientTakes {
     static Tuning tuning(Identifier key) { return TUNINGS.getOrDefault(key, Tuning.NONE); }
 
     /** Does this always play at the pitch it was recorded at? */
-    public static boolean isSteady(SoundInstance instance) { return hasArrived(instance.getIdentifier()) && isSteady(tuning(instance.getIdentifier()).steady()); }
+    public static boolean isSteady(SoundInstance instance) { return hasArrived(SoundCompat.key(instance)) && isSteady(tuning(SoundCompat.key(instance)).steady()); }
 
     /** @param steady what was chosen for the recording, which only counts if the host allows that */
     static boolean isSteady(boolean steady) { return ClientOptions.is(RecordOption.TOGGLE_GAME_EFFECTS) ? steady : !ClientOptions.is(RecordOption.GAME_EFFECTS); }
@@ -86,7 +86,7 @@ public final class ClientTakes {
 
     private static void update(Identifier key) {
         Playback.remove(FILES.put(key, Playback.add(TAKES.get(key), tuning(key))));
-        ((RestartsSounds) ((SoundManagerAccessor) Minecraft.getInstance().getSoundManager()).getSoundEngine()).voidrecord$restart(key);
+        RestartsSounds.engine().voidrecord$restart(key);
     }
 
     static void clear() {

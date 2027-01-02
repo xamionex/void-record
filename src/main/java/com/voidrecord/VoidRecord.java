@@ -1,5 +1,6 @@
 package com.voidrecord;
 
+import com.voidrecord.compat.Compat;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.voidrecord.audio.Tuning;
 import com.voidrecord.net.Payloads;
@@ -17,13 +18,17 @@ import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.function.BooleanSupplier;
 
 public class VoidRecord implements ModInitializer {
     public static final String MOD_ID = "voidrecord";
     public static final Logger LOGGER = LoggerFactory.getLogger("Void Record");
+
+    /** Is the player recording, and doesn't want others to hear that? The client knows. */
+    public static BooleanSupplier voiceChatMuted = () -> false;
 
     private static RecordServer recordServer;
 
@@ -51,13 +56,13 @@ public class VoidRecord implements ModInitializer {
         toClient.register(Payloads.ImportDone.ID, Payloads.ImportDone.CODEC);
         var toServer = PayloadTypeRegistry.serverboundPlay();
         toServer.register(Payloads.RequestRecord.ID, Payloads.RequestRecord.CODEC);
-        toServer.registerLarge(Payloads.SubmitTake.ID, Payloads.SubmitTake.CODEC, Payloads.MAX_BYTES);
+        Compat.registerLarge(toServer, Payloads.SubmitTake.ID, Payloads.SubmitTake.CODEC, Payloads.MAX_BYTES);
         toServer.register(Payloads.CancelRecord.ID, Payloads.CancelRecord.CODEC);
         toServer.register(Payloads.Heard.ID, Payloads.Heard.CODEC);
         toServer.register(Payloads.SetTuning.ID, Payloads.SetTuning.CODEC);
         toServer.register(Payloads.SetTuning2.ID, Payloads.SetTuning2.CODEC);
         toServer.register(Payloads.SetTuning1.ID, Payloads.SetTuning1.CODEC);
-        toServer.registerLarge(Payloads.SubmitTuned.ID, Payloads.SubmitTuned.CODEC, Payloads.MAX_BYTES);
+        Compat.registerLarge(toServer, Payloads.SubmitTuned.ID, Payloads.SubmitTuned.CODEC, Payloads.MAX_BYTES);
         toServer.register(Payloads.Busy.ID, Payloads.Busy.CODEC);
         toServer.register(Payloads.SetOption.ID, Payloads.SetOption.CODEC);
         toServer.register(Payloads.AllowedEffects.ID, Payloads.AllowedEffects.CODEC);
@@ -112,7 +117,7 @@ public class VoidRecord implements ModInitializer {
                 if (recordServer == null) return 0;
                 // not in requires(), which can't check for the host of a world without cheats
                 ServerPlayer player = ctx.getSource().getPlayer();
-                if (player != null ? !recordServer.canChangeOptions(player) : !ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                if (player != null ? !recordServer.canChangeOptions(player) : !Compat.isOperator(ctx.getSource())) {
                     ctx.getSource().sendFailure(Component.literal("Only the host and operators can change these."));
                     return 0;
                 }

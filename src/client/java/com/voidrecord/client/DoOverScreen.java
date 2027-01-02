@@ -1,11 +1,16 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.ModList;
+import com.voidrecord.client.compat.ModRow;
+import com.voidrecord.client.compat.ModScreen;
 import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.Voice;
 import com.voidrecord.audio.Tuning;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
@@ -21,7 +26,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /** All sounds of this world, for listening to them and recording them again. */
-public class DoOverScreen extends Screen {
+public class DoOverScreen extends ModScreen {
     enum Filter { RECORDED, HEARD, ALL }
     enum Sort { NAME, NEWEST }
 
@@ -48,27 +53,27 @@ public class DoOverScreen extends Screen {
         LinearLayout footer = layout.addToFooter(LinearLayout.vertical().spacing(4));
         LinearLayout top = footer.addChild(LinearLayout.horizontal().spacing(4));
         searchBox = top.addChild(new EditBox(font, 98, 20, Component.translatable("voidrecord.search")));
-        searchBox.setHint(Component.translatable("voidrecord.search").withStyle(EditBox.SEARCH_HINT_STYLE));
+        searchBox.setHint(Component.translatable("voidrecord.search").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         searchBox.setValue(search);
         searchBox.setResponder(text -> {
             search = text;
             list.fill();
             list.setScrollAmount(0);
         });
-        top.addChild(CycleButton.<Filter>builder(f -> Component.translatable("voidrecord.filter." + f.name().toLowerCase(Locale.ROOT)), filter)
-                .withValues(Filter.values()).displayOnlyValue().create(0, 0, 120, 20, Component.translatable("voidrecord.filter"), (b, value) -> {
+        top.addChild(ClientCompat.<Filter>choice(f -> Component.translatable("voidrecord.filter." + f.name().toLowerCase(Locale.ROOT)), filter, List.of(Filter.values()))
+                .displayOnlyValue().create(0, 0, 120, 20, Component.translatable("voidrecord.filter"), (b, value) -> {
                     filter = value;
                     list.fill();
                     list.setScrollAmount(0);
                 }));
-        top.addChild(CycleButton.<Sort>builder(s -> Component.translatable("voidrecord.sort." + s.name().toLowerCase(Locale.ROOT)), sort)
-                .withValues(Sort.values()).create(0, 0, 78, 20, Component.translatable("voidrecord.sort"), (b, value) -> {
+        top.addChild(ClientCompat.choice(s -> Component.translatable("voidrecord.sort." + s.name().toLowerCase(Locale.ROOT)), sort, List.of(Sort.values()), 0, 0, 78,
+                Component.translatable("voidrecord.sort"), value -> {
                     sort = value;
                     list.fill();
                     list.setScrollAmount(0);
                 }));
         LinearLayout bottom = footer.addChild(LinearLayout.horizontal().spacing(4));
-        Button imports = bottom.addChild(Button.builder(Component.translatable("voidrecord.import"), b -> minecraft.gui.setScreen(new ImportScreen(parent))).width(150).build());
+        Button imports = bottom.addChild(Button.builder(Component.translatable("voidrecord.import"), b -> ClientCompat.open(new ImportScreen(parent))).width(150).build());
         imports.active = ClientOptions.editable();
         imports.setTooltip(Tooltip.create(Component.translatable("voidrecord.import.description")));
         bottom.addChild(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(150).build());
@@ -84,7 +89,7 @@ public class DoOverScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(parent); }
+    public void onClose() { ClientCompat.open(parent); }
 
     @Override
     public void removed() {
@@ -93,8 +98,8 @@ public class DoOverScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx);
+    protected void draw(Graphics ctx) {
+        super.draw(ctx);
         if (list.children().isEmpty())
             ctx.centeredText(font, Component.translatable(search.isBlank() ? "voidrecord.empty." + filter.name().toLowerCase(Locale.ROOT) : "voidrecord.nothing_found"),
                     width / 2, layout.getHeaderHeight() + layout.getContentHeight() / 2 - 4, 0xFFAAAAAA);
@@ -125,20 +130,19 @@ public class DoOverScreen extends Screen {
 
     private int rowWidth() { return Math.min(400, width - 30); }
 
-    private class SoundList extends ContainerObjectSelectionList<SoundEntry> {
+    private class SoundList extends ModList<SoundEntry> {
         SoundList() {
-            super(DoOverScreen.this.minecraft, DoOverScreen.this.width, layout.getContentHeight(), layout.getHeaderHeight(), 26);
-            centerListVertically = false;
+            super(DoOverScreen.this.width, layout.getContentHeight(), layout.getHeaderHeight(), 26);
             fill();
         }
 
-        void fill() { replaceEntries(sounds().stream().map(SoundEntry::new).toList()); }
+        void fill() { setRows(sounds().stream().map(SoundEntry::new).toList()); }
 
         @Override
         public int getRowWidth() { return rowWidth(); }
     }
 
-    private class SoundEntry extends ContainerObjectSelectionList.Entry<SoundEntry> {
+    private class SoundEntry extends ModRow<SoundEntry> {
         private final Component name, details;
         private final Button play, doOver, settings;
 
@@ -157,7 +161,7 @@ public class DoOverScreen extends Screen {
             if (!canChange) doOver.setTooltip(Tooltip.create(notYours));
             // rows are narrow in small windows
             boolean narrow = rowWidth() < 380;
-            settings = Button.builder(Component.translatable(narrow ? "voidrecord.sound_settings.short" : "voidrecord.sound_settings"), b -> minecraft.gui.setScreen(new SoundSettingsScreen(parent, key)))
+            settings = Button.builder(Component.translatable(narrow ? "voidrecord.sound_settings.short" : "voidrecord.sound_settings"), b -> ClientCompat.open(new SoundSettingsScreen(parent, key)))
                     .size(narrow ? 50 : 84, 20).build();
             settings.active = canChange && SoundSettingsScreen.isAvailable(key);
             String about = voice == null ? "voidrecord.sound_settings.unrecorded" : ClientTakes.canHaveEffects() ? "voidrecord.sound_settings.description" : "voidrecord.game_effects.unavailable";
@@ -175,14 +179,14 @@ public class DoOverScreen extends Screen {
                 Playback.play(key, ClientTakes.take(key), ClientTakes.tuning(key));
                 return;
             }
-            Screen screen = Minecraft.getInstance().gui.screen();
+            Screen screen = ClientCompat.screen();
             Originals.load(key).thenAcceptAsync(variants -> {
-                if (!variants.isEmpty() && Minecraft.getInstance().gui.screen() == screen) Playback.play(variants.get((int) (Math.random() * variants.size())));
+                if (!variants.isEmpty() && ClientCompat.screen() == screen) Playback.play(variants.get((int) (Math.random() * variants.size())));
             }, Minecraft.getInstance());
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor ctx, boolean hovered) {
+        protected void draw(Graphics ctx, boolean hovered) {
             int right = getContentRight();
             for (Button b : new Button[]{settings, doOver, play}) {
                 b.setPosition(right - b.getWidth(), getContentY() + 1);
@@ -192,9 +196,9 @@ public class DoOverScreen extends Screen {
             ctx.text(font, name, getContentX() + 2, getContentY() + 2, 0xFFFFFFFF);
             ctx.text(font, details, getContentX() + 2, getContentY() + 12, 0xFF888888, false);
             ctx.disableScissor();
-            play.extractRenderState(ctx);
-            doOver.extractRenderState(ctx);
-            settings.extractRenderState(ctx);
+            ctx.widget(play);
+            ctx.widget(doOver);
+            ctx.widget(settings);
         }
 
         @Override public List<? extends GuiEventListener> children() { return List.of(play, doOver, settings); }

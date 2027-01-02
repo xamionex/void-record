@@ -1,12 +1,14 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.ModScreen;
 import com.voidrecord.RecordOption;
 import com.voidrecord.SoundKeys;
 import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -16,7 +18,7 @@ import net.minecraft.resources.Identifier;
 import java.util.List;
 
 /** Changes the effects of a finished recording, and whether the game changes its pitch too. */
-public class SoundSettingsScreen extends Screen {
+public class SoundSettingsScreen extends ModScreen {
     private static final int WIDTH = 204, HALF = 100, TITLE = 32, BUTTONS = 76;
 
     private final Screen parent;
@@ -64,8 +66,8 @@ public class SoundSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx);
+    protected void draw(Graphics ctx) {
+        super.draw(ctx);
         int y = top - 26;
         ctx.centeredText(font, title.copy().append(": ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW)), width / 2, y, 0xFFFFFFFF);
         ctx.centeredText(font, Component.translatable("voidrecord.sound_settings.everyone").withStyle(ChatFormatting.GRAY), width / 2, y + 12, 0xFFFFFFFF);
@@ -75,5 +77,5 @@ public class SoundSettingsScreen extends Screen {
     public void removed() { Playback.stop(); }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(new DoOverScreen(parent)); }
+    public void onClose() { ClientCompat.open(new DoOverScreen(parent)); }
 }

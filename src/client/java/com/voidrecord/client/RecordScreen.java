@@ -1,5 +1,9 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.Input;
+import com.voidrecord.client.compat.ModScreen;
 import com.voidrecord.client.style.Styles;
 import com.voidrecord.client.style.Tutorial;
 import com.voidrecord.RecordOption;
@@ -9,11 +13,9 @@ import com.voidrecord.audio.*;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -25,7 +27,7 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /** The recorder: the original sound on the left, yours on the right. */
-public class RecordScreen extends Screen {
+public class RecordScreen extends ModScreen {
     private static final int GREEN = 0xFF55FF55, YELLOW = 0xFFFFFF55, RED = 0xFFFF5555, GRAY = 0xFFCCCCCC, DARK = 0xFFAAAAAA;
     private static final String HINT = "Q = play original  |  R = record  |  F = play yours", GAME_HINT = HINT + "  |  V = in the game";
     private static final int COUNTDOWN = 3;
@@ -162,10 +164,10 @@ public class RecordScreen extends Screen {
     /** Puts buttons next to each other in the middle of one side. */
     private static void arrange(int x, int width, Button... buttons) {
         int total = -4;
-        for (Button b : buttons) if (b.isVisible()) total += b.getWidth() + 4;
+        for (Button b : buttons) if (ClientCompat.isVisible(b)) total += b.getWidth() + 4;
         int at = x + (width - total) / 2;
         for (Button b : buttons) {
-            if (!b.isVisible()) continue;
+            if (!ClientCompat.isVisible(b)) continue;
             b.setX(at);
             at += b.getWidth() + 4;
         }
@@ -175,17 +177,17 @@ public class RecordScreen extends Screen {
         if (playButton == null) return;
         boolean busy = mic != null || countdownEnd != 0, done = isComplete() && !busy;
         playButton.active = !busy && originals != null && !originals.isEmpty();
-        playButton.setVisible(showsOriginal());
-        variantButton.setVisible(showsOriginal() && originals != null && originals.size() > 1);
+        ClientCompat.setVisible(playButton, showsOriginal());
+        ClientCompat.setVisible(variantButton, showsOriginal() && originals != null && originals.size() > 1);
         variantButton.active = !busy;
-        if (variantButton.isVisible()) variantButton.setMessage(Component.literal("Variant " + (variant + 1) + "/" + originals.size()));
+        if (ClientCompat.isVisible(variantButton)) variantButton.setMessage(Component.literal("Variant " + (variant + 1) + "/" + originals.size()));
         playTakeButton.active = !busy && result != null && result.sound != null;
         if (playGameButton != null) playGameButton.active = playTakeButton.active;
         recordButton.setMessage(busy ? Component.literal("Stop").withStyle(ChatFormatting.RED) : Component.literal(!done ? "Record" : narrow ? "Again" : "Record Again"));
         recordButton.setWidth(!done ? 60 : narrow ? 42 : 84);
         playTakeButton.setWidth(done && narrow ? 38 : 60);
         completeButton.setWidth(narrow ? 56 : 70);
-        completeButton.setVisible(done);
+        ClientCompat.setVisible(completeButton, done);
         panel.setEnabled(!busy);
         arrange(leftX, half, playButton, variantButton);
         arrange(rightX, half, playTakeButton, recordButton, completeButton);
@@ -334,7 +336,7 @@ public class RecordScreen extends Screen {
         leave();
     }
 
-    private void leave() { minecraft.gui.setScreen(fromList ? new DoOverScreen(null) : null); }
+    private void leave() { ClientCompat.open(fromList ? new DoOverScreen(null) : null); }
 
     @Override
     public void removed() {
@@ -371,7 +373,7 @@ public class RecordScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (tutorial != null && tutorial.keyPressed(event)) return true;
-        switch (event.shortcutKey()) {
+        switch (Input.letter(event)) {
             case 'r' -> toggleRecording();
             case 'q' -> { if (playButton.active) playOriginal(); }
             case 'f' -> { if (playTakeButton.active) playTake(); }
@@ -389,9 +391,9 @@ public class RecordScreen extends Screen {
     private static String seconds(float s) { return String.format(Locale.ROOT, "%.1fs", s); }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx);
-        Shapes shapes = Shapes.start(ctx);
+    protected void draw(Graphics ctx) {
+        super.draw(ctx);
+        Shapes shapes = new Shapes(ctx);
         String progress = fromList ? null : Hearing.progress();
         ctx.centeredText(font, Component.literal("Create sound for: ").append(Component.literal(SoundKeys.displayName(key)).withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(progress == null ? "" : " (" + progress + ")").withStyle(ChatFormatting.GREEN)), middle, 8, 0xFFFFFFFF);
@@ -412,15 +414,15 @@ public class RecordScreen extends Screen {
         if (tutorial != null) tutorial.draw(ctx);
     }
 
-    private void drawScore(GuiGraphicsExtractor ctx) {
+    private void drawScore(Graphics ctx) {
         String mine = String.format(Locale.ROOT, "%.1f%%", result.score), needed = "/" + required() + "%";
         // twice as big as normal text
-        ctx.pose().pushMatrix();
-        ctx.pose().translate(rightX + half / 2f - font.width(mine + needed), 50);
-        ctx.pose().scale(2, 2);
+        ctx.push();
+        ctx.translate(rightX + half / 2f - font.width(mine + needed), 50);
+        ctx.scale(2, 2);
         ctx.text(font, mine, 0, 0, isComplete() ? GREEN : result.score > required() * 0.7f ? YELLOW : RED);
         ctx.text(font, needed, font.width(mine), 0, GRAY);
-        ctx.pose().popMatrix();
+        ctx.pop();
     }
 
     /** All waves have the same scale, so you can see which one is longer. */
@@ -438,7 +440,7 @@ public class RecordScreen extends Screen {
         if (position >= 0) shapes.fill(x + played, y, x + played + 1, y + h, Styles.text(0xFFFFFFFF));
     }
 
-    private void drawOriginal(GuiGraphicsExtractor ctx, Shapes shapes) {
+    private void drawOriginal(Graphics ctx, Shapes shapes) {
         Pcm pcm = original();
         if (pcm == null) {
             ctx.centeredText(font, Component.literal(originals == null ? "Loading..." : "This one has no sound, so anything goes."), leftX + half / 2, waveY + waveH / 2 - 4, GRAY);
@@ -452,7 +454,7 @@ public class RecordScreen extends Screen {
     }
 
     /** The same sound at the pitch and volume of the last time it was played. Higher is also faster. */
-    private void drawInGame(GuiGraphicsExtractor ctx, Shapes shapes) {
+    private void drawInGame(Graphics ctx, Shapes shapes) {
         shapes.fill(rightX - 1, gameY - 1, rightX + half + 1, gameY + gameH + 1, Styles.line(0xFF000000));
         shapes.fill(rightX, gameY, rightX + half, gameY + gameH, Styles.solid(0xFF20242E));
         if (inGame == null || mic != null || countdownEnd != 0) {
@@ -474,7 +476,7 @@ public class RecordScreen extends Screen {
         ctx.text(font, about, rightX + half - font.width(about) - 2, gameY + 2, GRAY);
     }
 
-    private void drawTake(GuiGraphicsExtractor ctx, Shapes shapes) {
+    private void drawTake(Graphics ctx, Shapes shapes) {
         int middle = rightX + half / 2, y = waveY + waveH / 2 - 4;
         if (countdownEnd != 0) {
             ctx.centeredText(font, Component.literal(String.valueOf((countdownEnd - Util.getMillis()) / 1000 + 1)), middle, y, YELLOW);

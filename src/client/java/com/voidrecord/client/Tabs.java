@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
@@ -41,7 +42,7 @@ final class Tabs {
         if (small) Arrays.fill(widths, space / widths.length);
         else if (Arrays.stream(wide).sum() <= space) widths = wide;
         for (Tab tab : Tab.values()) {
-            Button button = row.addChild(Button.builder(Component.translatable(small ? tab.shortTitle : tab.title), b -> Minecraft.getInstance().gui.setScreen(tab.open.apply(parent)))
+            Button button = row.addChild(Button.builder(Component.translatable(small ? tab.shortTitle : tab.title), b -> ClientCompat.open(tab.open.apply(parent)))
                     .width(widths[tab.ordinal()]).build());
             button.active = tab != current && (tab != Tab.SOUNDS || ClientOptions.isActive());
         }

@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.SoundCompat;
 import com.voidrecord.SoundKeys;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -32,7 +33,7 @@ final class GameSound {
         return source == SoundSource.MASTER ? volume : volume * Minecraft.getInstance().options.getSoundSourceVolume(source);
     }
 
-    static void heard(SoundInstance instance) { heard(instance.getIdentifier(), instance.getPitch(), instance.getVolume(), instance.getSource()); }
+    static void heard(SoundInstance instance) { heard(SoundCompat.key(instance), instance.getPitch(), instance.getVolume(), instance.getSource()); }
 
     private static void heard(Identifier key, float pitch, float volume, SoundSource source) {
         List<GameSound> all = HEARD.computeIfAbsent(key, k -> new ArrayList<>());

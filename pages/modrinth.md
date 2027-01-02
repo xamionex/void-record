@@ -1,6 +1,6 @@
 # Void Record
 
-A Fabric mod for **Minecraft 26.4 and 26.4.1**.  
+A Fabric mod for **Minecraft 1.21 to 26.4.1**, including all releases in between.  
 It's written by AI.  
 The world starts out silent, and you and your friends make all of its sounds with your microphones.
 
@@ -143,10 +143,12 @@ Remove Sound Mimic afterwards, because both mods would replace the same sounds.
 
 ## How to install
 
-1. Install [Fabric](https://fabricmc.net/use/) for **Minecraft 26.4.1** or 26.4.
+1. Install [Fabric](https://fabricmc.net/use/) for your version of Minecraft.  
+   It can be any release from **1.21 to 26.4.1**.
 2. Put these two jars in your `.minecraft/mods` folder:
-   - **`void-record-*+*.jar`** from the [latest release](https://modrinth.com/mod/void-record/versions)
-   - [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=26.4.1) for your version of Minecraft
+   - **`void-record-*+*.jar`** from the [latest release](https://modrinth.com/mod/void-record/versions).  
+     There are several, so take the one for your version of Minecraft.
+   - [Fabric API](https://modrinth.com/mod/fabric-api/versions) for your version of Minecraft
 3. Start Minecraft with the **Fabric** profile.  
    The setup opens once on the title screen, where you can choose and test your microphone and then pick a style.  
    To turn it off, along with the tutorial, start the game with the program argument `--skip-onboarding`.

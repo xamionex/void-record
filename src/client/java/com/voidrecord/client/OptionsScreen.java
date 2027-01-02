@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
 import com.voidrecord.RecordOption;
 import com.voidrecord.client.style.StyleScreen;
 import com.voidrecord.client.style.Tutorial;
@@ -22,25 +23,24 @@ public class OptionsScreen extends PersonalScreen {
 
     @Override
     protected void addOptions() {
-        list.addHeader(text("personal"));
+        ClientCompat.addHeader(list, text("personal"));
         list.addSmall(StyleScreen.styleButton(150), StyleScreen.themeButton(150));
         addPersonalOptions();
-        Button setup = Button.builder(text("setup"), b -> minecraft.gui.setScreen(new SetupScreen(new OptionsScreen(lastScreen)))).width(150).tooltip(Tooltip.create(text("setup.description"))).build();
+        Button setup = Button.builder(text("setup"), b -> ClientCompat.open(new SetupScreen(new OptionsScreen(lastScreen)))).width(150).tooltip(Tooltip.create(text("setup.description"))).build();
         list.addSmall(setup, Tutorial.againButton(150, PersonalOptions.tutorialDone, () -> {
             PersonalOptions.tutorialDone = false;
             PersonalOptions.save();
         }));
 
         boolean active = ClientOptions.isActive(), canChange = ClientOptions.editable();
-        list.addHeader(text(canChange ? "everyone" : active ? "host_only" : "no_world"));
+        ClientCompat.addHeader(list, text(canChange ? "everyone" : active ? "host_only" : "no_world"));
         if (!active) return;
         for (RecordOption o : RecordOption.values()) {
             if (o == RecordOption.GAME_EFFECTS || o == RecordOption.TOGGLE_GAME_EFFECTS) continue; // see EffectOptionsScreen
             String id = o.id();
             boolean editable = canChange && ClientOptions.isKnown(o);
             if (o == RecordOption.ASK_WHEN) {
-                CycleButton<Integer> button = CycleButton.<Integer>builder(v -> text(id + "." + v), ClientOptions.get(o)).withValues(List.of(0, 1, 2))
-                        .create(0, 0, 310, 20, text(id), (b, v) -> ClientOptions.change(o, v));
+                CycleButton<Integer> button = ClientCompat.choice(v -> text(id + "." + v), ClientOptions.get(o), List.of(0, 1, 2), 0, 0, 310, text(id), v -> ClientOptions.change(o, v));
                 button.active = editable;
                 add(button, id);
             } else if (o.isSwitch) {

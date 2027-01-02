@@ -1,5 +1,6 @@
 package com.voidrecord;
 
+import com.voidrecord.compat.Compat;
 import com.voidrecord.audio.Effect;
 import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
@@ -12,7 +13,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Util;
 import net.minecraft.world.damagesource.DamageSource;
@@ -97,13 +97,13 @@ public final class RecordServer {
             else refused.add(effect.kind().title);
         }
         if (!refused.isEmpty())
-            player.sendOverlayMessage(Component.literal("Not allowed in this world: " + String.join(", ", refused)).withStyle(ChatFormatting.GRAY));
+            Compat.overlay(player, Component.literal("Not allowed in this world: " + String.join(", ", refused)).withStyle(ChatFormatting.GRAY));
         return new Effects(kept);
     }
 
     /** Only the host of a world and operators can change the options. */
     public boolean canChangeOptions(ServerPlayer player) {
-        return server.isSingleplayerOwner(player.nameAndId()) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return Compat.isHost(player, server);
     }
 
     private void sendOptions(ServerPlayer player) { send(player, new Payloads.Options(options.clone(), canChangeOptions(player))); }
@@ -187,7 +187,7 @@ public final class RecordServer {
         }
         if (!hasMod(player) || !canRecord(key)) return;
         if (!canChange(player, key)) {
-            player.sendOverlayMessage(Component.literal("Only " + voices.get(key).player() + " can record " + SoundKeys.displayName(key) + " again.").withStyle(ChatFormatting.GRAY));
+            Compat.overlay(player, Component.literal("Only " + voices.get(key).player() + " can record " + SoundKeys.displayName(key) + " again.").withStyle(ChatFormatting.GRAY));
             return;
         }
         if (!tellIfTaken(player, key)) open(player, key);
@@ -239,7 +239,7 @@ public final class RecordServer {
             if (!e.getValue().equals(key) || e.getKey().equals(player.getUUID())) continue;
             ServerPlayer other = server.getPlayerList().getPlayer(e.getKey());
             String who = other != null ? other.getName().getString() : "Someone";
-            player.sendOverlayMessage(Component.literal(who + " is recording " + SoundKeys.displayName(key) + " right now!").withStyle(ChatFormatting.GRAY));
+            Compat.overlay(player, Component.literal(who + " is recording " + SoundKeys.displayName(key) + " right now!").withStyle(ChatFormatting.GRAY));
             return true;
         }
         return false;

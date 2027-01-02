@@ -1,8 +1,10 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.ModScreen;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -14,7 +16,7 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 
 /** Brings over recordings of other worlds, also ones that were made with Sound Mimic. */
-public class ImportScreen extends Screen {
+public class ImportScreen extends ModScreen {
     private final Screen parent;
     private List<Payloads.Source> sources;
     private Payloads.ImportDone done;
@@ -46,9 +48,8 @@ public class ImportScreen extends Screen {
     protected void init() {
         int x = width / 2 - 155, y = height / 2 - 50;
         if (source() != null && done == null) {
-            CycleButton<Integer> world = addRenderableWidget(CycleButton.<Integer>builder(i -> Component.literal(sources.get(i).world() + (sources.get(i).current() ? " (this world)" : "")), chosen)
-                    .withValues(java.util.stream.IntStream.range(0, sources.size()).boxed().toList())
-                    .create(x, y, 310, 20, Component.translatable("voidrecord.import.world"), (b, value) -> {
+            CycleButton<Integer> world = addRenderableWidget(ClientCompat.choice(i -> Component.literal(sources.get(i).world() + (sources.get(i).current() ? " (this world)" : "")), chosen,
+                    java.util.stream.IntStream.range(0, sources.size()).boxed().toList(), x, y, 310, Component.translatable("voidrecord.import.world"), value -> {
                         chosen = value;
                         rebuildWidgets();
                     }));
@@ -87,8 +88,8 @@ public class ImportScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx);
+    protected void draw(Graphics ctx) {
+        super.draw(ctx);
         ctx.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
         int y = height / 2 + 6;
         for (FormattedCharSequence line : font.split(text(), 310)) {
@@ -98,7 +99,7 @@ public class ImportScreen extends Screen {
     }
 
     @Override
-    public void onClose() { minecraft.gui.setScreen(new DoOverScreen(parent)); }
+    public void onClose() { ClientCompat.open(new DoOverScreen(parent)); }
 
     /** The host has to keep running to read the files. */
     @Override

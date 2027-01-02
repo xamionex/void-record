@@ -1,11 +1,16 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.client.compat.Graphics;
+import com.voidrecord.client.compat.ModButton;
+import com.voidrecord.client.compat.ModList;
+import com.voidrecord.client.compat.ModRow;
+import com.voidrecord.client.compat.ModScreen;
 import com.voidrecord.client.style.Styles;
 import com.voidrecord.RecordOption;
 import com.voidrecord.audio.Effect;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
@@ -19,7 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 /** Whether the game changes the pitch of recordings, and which effects players can use. Everyone can look at it, but only the host and operators can change it. */
-public class EffectOptionsScreen extends Screen {
+public class EffectOptionsScreen extends ModScreen {
     private static final int HEADER = 33, FOOTER = 58, WIDTH = 310, HALF = 153, ROW = 18, LIST = 62;
 
     private final Screen parent;
@@ -112,8 +117,8 @@ public class EffectOptionsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx);
+    protected void draw(Graphics ctx) {
+        super.draw(ctx);
         if (list == null) {
             ctx.centeredText(font, text("no_world"), width / 2, height / 2 - 4, 0xFFAAAAAA);
             return;
@@ -126,34 +131,37 @@ public class EffectOptionsScreen extends Screen {
     @Override
     public void onClose() {
         if (adding) show(false);
-        else minecraft.gui.setScreen(parent);
+        else ClientCompat.open(parent);
     }
 
-    private final class Kinds extends ContainerObjectSelectionList<Row> {
+    private final class Kinds extends ModList<Row> {
         Kinds(int x, int y, int width, int height, List<Effect.Kind> kinds) {
-            super(EffectOptionsScreen.this.minecraft, width, height, y, ROW);
+            super(width, height, y, ROW);
             setX(x);
-            centerListVertically = false;
-            replaceEntries(kinds.stream().map(Row::new).toList());
+            setRows(kinds.stream().map(Row::new).toList());
         }
 
         @Override public int getRowLeft() { return getX() + 2; }
         @Override public int getRowWidth() { return getWidth() - 11; }
         @Override protected int scrollBarX() { return getRight() - 6; }
-        @Override protected void extractListSeparators(GuiGraphicsExtractor ctx) {}
-        @Override protected void extractListBackground(GuiGraphicsExtractor ctx) { ctx.fill(getX(), getY(), getRight(), getBottom(), Styles.panel(0x60000000)); }
+
+        @Override
+        protected boolean drawBackground(GuiGraphicsExtractor ctx) {
+            ctx.fill(getX(), getY(), getRight(), getBottom(), Styles.panel(0x60000000));
+            return true;
+        }
     }
 
-    private final class Row extends ContainerObjectSelectionList.Entry<Row> {
+    private final class Row extends ModRow<Row> {
         private final KindButton button;
 
         Row(Effect.Kind kind) { button = new KindButton(kind); }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor ctx, boolean hovered) {
+        protected void draw(Graphics ctx, boolean hovered) {
             button.setPosition(getX(), getY());
             button.setWidth(getWidth());
-            button.extractRenderState(ctx);
+            ctx.widget(button);
         }
 
         @Override public List<KindButton> children() { return List.of(button); }
@@ -161,21 +169,24 @@ public class EffectOptionsScreen extends Screen {
     }
 
     /** Any number of them can be selected. */
-    private final class KindButton extends Button.Plain {
+    private final class KindButton extends ModButton {
         private final Effect.Kind kind;
 
         KindButton(Effect.Kind kind) {
-            super(0, 0, WIDTH, ROW - 2, Component.literal(kind.title), b -> {
-                if (!selected.remove(kind)) selected.add(kind);
-                refresh();
-            }, DEFAULT_NARRATION);
+            super(0, 0, WIDTH, ROW - 2, Component.literal(kind.title));
             this.kind = kind;
             active = canChange;
             setTooltip(Tooltip.create(Component.literal(kind.description)));
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor ctx) {
+        protected void pressed() {
+            if (!selected.remove(kind)) selected.add(kind);
+            refresh();
+        }
+
+        @Override
+        protected void draw(Graphics ctx) {
             boolean on = selected.contains(kind);
             int x = getX(), y = getY(), text = x + 6;
             ctx.fill(x, y, getRight(), getBottom(), on ? Styles.mark(0xFFFFFF55) : active && (isHovered() || isFocused()) ? Styles.text(0xFFAAAAAA) : Styles.line(0xFF555555));

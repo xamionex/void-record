@@ -2,10 +2,10 @@ package com.voidrecord.client;
 
 import com.voidrecord.RecordOption;
 import com.voidrecord.audio.Effect;
+import com.voidrecord.client.compat.ClientCompat;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.permissions.Permissions;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -33,7 +33,7 @@ public final class ClientOptions {
     /** Players can become operators after they joined, which the game itself keeps track of. */
     static boolean editable() {
         var player = Minecraft.getInstance().player;
-        return active && (editable || player != null && player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+        return active && (editable || player != null && ClientCompat.isOperator(player));
     }
 
     static void accept(Payloads.Options options) {

@@ -11,6 +11,7 @@ import com.voidrecord.client.Hearing;
 import com.voidrecord.client.Microphone;
 import com.voidrecord.client.Playback;
 import com.voidrecord.client.RestartsSounds;
+import com.voidrecord.client.compat.SoundCompat;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.AudioStream;
@@ -24,6 +25,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+//? if <1.21.6
+/*import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;*/
+//? if >=1.21.6
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
@@ -36,13 +40,25 @@ public abstract class SoundEngineMixin implements RestartsSounds {
     @Shadow @Final private List<TickableSoundInstance> tickingSounds;
 
     @Shadow public abstract void stop(SoundInstance instance);
-    @Shadow public abstract SoundEngine.PlayResult play(SoundInstance instance);
+    @Shadow public abstract /*? if >=1.21.6 {*/SoundEngine.PlayResult/*?} else {*//*void*//*?}*/ play(SoundInstance instance);
+    @Shadow private float calculateVolume(SoundInstance instance) { throw new AssertionError(); }
 
     /** After the subtitles, so those still show for sounds that nobody can hear yet. */
+    //? if >=26.3 {
     @Inject(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;getSource()Lnet/minecraft/sounds/SoundSource;"), cancellable = true)
+    //?} else if >=1.21.6 {
+    /*@Inject(method = "play", at = @At(value = "NEW", target = "net/minecraft/world/phys/Vec3"), cancellable = true)
+    *///?} else
+    /*@Inject(method = "play", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/audio/Listener;getGain()F"), cancellable = true)*/
+    //? if >=1.21.6 {
     private void voidrecord$hear(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         if (Hearing.onPlay(instance)) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
     }
+    //?} else {
+    /*private void voidrecord$hear(SoundInstance instance, CallbackInfo ci) {
+        if (Hearing.onPlay(instance)) ci.cancel();
+    }
+    *///?}
 
     /** Loops like the one of a minecart start silently and only get louder later. They play without being heard, so that they can be noticed then. */
     @ModifyExpressionValue(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;canStartSilent()Z"))
@@ -50,6 +66,9 @@ public abstract class SoundEngineMixin implements RestartsSounds {
 
     @WrapOperation(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
     private float voidrecord$muteAtStart(SoundEngine engine, float volume, SoundSource source, Operation<Float> original, @Local(argsOnly = true) SoundInstance instance) {
+        // the game stops here with sounds that can't be heard, but they can still be recorded later
+        //? if <26.3
+        /*if (Microphone.isGameQuiet()) Hearing.onPlay(instance);*/
         return Hearing.isMutedLoop(instance) || Playback.mutes(instance) ? 0 : original.call(engine, volume, source);
     }
 
@@ -64,11 +83,19 @@ public abstract class SoundEngineMixin implements RestartsSounds {
     @Override
     public void voidrecord$restart(Identifier key) {
         for (SoundInstance instance : List.copyOf(instanceToChannel.keySet())) {
-            if (!(instance instanceof TickableSoundInstance loop) || !instance.isLooping() || loop.isStopped() || !instance.getIdentifier().equals(key)) continue;
+            if (!(instance instanceof TickableSoundInstance loop) || !instance.isLooping() || loop.isStopped() || !SoundCompat.key(instance).equals(key)) continue;
             stop(instance);
             tickingSounds.remove(loop);
             play(instance);
         }
+    }
+
+    @Override
+    public void voidrecord$refreshVolumes() {
+        instanceToChannel.forEach((instance, handle) -> {
+            float volume = calculateVolume(instance);
+            handle.execute(channel -> channel.setVolume(volume));
+        });
     }
 
     @WrapOperation(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundBufferLibrary;getCompleteBuffer(Lnet/minecraft/resources/Identifier;)Ljava/util/concurrent/CompletableFuture;"))

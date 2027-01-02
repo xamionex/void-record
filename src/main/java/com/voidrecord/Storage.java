@@ -5,6 +5,7 @@ import com.voidrecord.audio.Effects;
 import com.voidrecord.audio.Take;
 import com.voidrecord.audio.Tuning;
 import com.voidrecord.audio.Wav;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -16,6 +17,11 @@ import java.util.stream.Stream;
 final class Storage {
     static final String FOLDER = "voidrecord";
     private static final String ALLOWED_EFFECTS = "allowed_effects";
+
+    /** Sounds that got another name in newer versions of Minecraft, so recordings from older worlds are still heard. */
+    private static final Map<Identifier, Identifier> RENAMED = Map.of(
+            Identifier.withDefaultNamespace("entity.leash_knot.place"), Identifier.withDefaultNamespace("item.lead.tied"),
+            Identifier.withDefaultNamespace("entity.leash_knot.break"), Identifier.withDefaultNamespace("item.lead.break"));
 
     private final Path dir;
 
@@ -74,8 +80,12 @@ final class Storage {
 
     private static Identifier keyFromFile(String name) {
         int i = name.indexOf("__");
-        return i < 0 || !name.endsWith(".wav") ? null
-                : Identifier.tryParse(name.substring(0, i) + ":" + name.substring(i + 2, name.length() - 4).replace('~', '/'));
+        return i < 0 || !name.endsWith(".wav") ? null : parseKey(name.substring(0, i) + ":" + name.substring(i + 2, name.length() - 4).replace('~', '/'));
+    }
+
+    private static Identifier parseKey(String s) {
+        Identifier key = Identifier.tryParse(s);
+        return key == null || BuiltInRegistries.SOUND_EVENT.containsKey(key) ? key : RENAMED.getOrDefault(key, key);
     }
 
     /** All recordings, without reading them. */
@@ -84,8 +94,12 @@ final class Storage {
         if (!Files.isDirectory(dir)) return out;
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : files.sorted().toList()) {
-                Identifier key = keyFromFile(file.getFileName().toString());
-                if (key != null) out.put(key, file);
+                String name = file.getFileName().toString();
+                Identifier key = keyFromFile(name);
+                if (key == null) continue;
+                // one with an older name was recorded before
+                if (name.equals(fileName(key))) out.put(key, file);
+                else out.putIfAbsent(key, file);
             }
         } catch (IOException e) {
             VoidRecord.LOGGER.error("Could not list recordings in {}", dir, e);
@@ -128,7 +142,7 @@ final class Storage {
         try {
             for (String line : Files.readAllLines(file)) {
                 String[] parts = line.split("\t");
-                Identifier key = parts.length == 3 ? Identifier.tryParse(parts[0]) : null;
+                Identifier key = parts.length == 3 ? parseKey(parts[0]) : null;
                 if (key == null) continue;
                 try {
                     Voice voice = new Voice(parts[1], Float.parseFloat(parts[2]));
@@ -154,7 +168,7 @@ final class Storage {
         try {
             for (String line : Files.readAllLines(file)) {
                 String[] parts = line.split("\t", -1);
-                Identifier key = parts.length >= 3 ? Identifier.tryParse(parts[0]) : null;
+                Identifier key = parts.length >= 3 ? parseKey(parts[0]) : null;
                 if (key == null) continue;
                 try {
                     out.put(key, old ? Tuning.old(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), parts.length > 3 && parts[3].equals("steady"))

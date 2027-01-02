@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
 import com.voidrecord.audio.Cleaner;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -27,7 +28,7 @@ abstract class PersonalScreen extends OptionsSubScreen {
 
     final void add(AbstractWidget widget, String id) {
         widget.setTooltip(Tooltip.create(text(id + ".description")));
-        list.addBig(widget);
+        ClientCompat.addBig(list, widget);
     }
 
     final void addSwitch(String id, boolean value, boolean active, Consumer<Boolean> change) {
@@ -46,8 +47,8 @@ abstract class PersonalScreen extends OptionsSubScreen {
         addMicrophones();
         list.addSmall(test.recordButton(), test.playButton());
         addNumber("boost", PersonalOptions.boost, 25, 400, 25, true, v -> Component.literal(v + "%"), v -> PersonalOptions.boost = v);
-        CycleButton<Cleaner.Mode> cleaning = CycleButton.<Cleaner.Mode>builder(m -> text("cleaning." + m.name().toLowerCase(Locale.ROOT)), PersonalOptions.cleaning)
-                .withValues(Cleaner.Mode.values()).create(0, 0, 310, 20, text("cleaning"), (b, v) -> PersonalOptions.cleaning = v);
+        CycleButton<Cleaner.Mode> cleaning = ClientCompat.choice(m -> text("cleaning." + m.name().toLowerCase(Locale.ROOT)), PersonalOptions.cleaning, List.of(Cleaner.Mode.values()),
+                0, 0, 310, text("cleaning"), v -> PersonalOptions.cleaning = v);
         add(cleaning, "cleaning");
         addSwitch("mute_voice_chat", PersonalOptions.muteVoiceChat, FabricLoader.getInstance().isModLoaded("voicechat"), v -> PersonalOptions.muteVoiceChat = v);
         addSwitch("quiet_game", PersonalOptions.quietGame, true, v -> PersonalOptions.quietGame = v);
@@ -58,9 +59,8 @@ abstract class PersonalScreen extends OptionsSubScreen {
         List<String> devices = new ArrayList<>(List.of(""));
         devices.addAll(Microphone.devices());
         if (!devices.contains(PersonalOptions.microphone)) devices.add(PersonalOptions.microphone);
-        CycleButton<String> button = CycleButton.<String>builder(
-                        d -> d.isEmpty() ? text("microphone.default") : Component.literal(d.replace("OpenAL Soft on ", "")), PersonalOptions.microphone)
-                .withValues(devices).create(0, 0, 310, 20, text("microphone"), (b, v) -> {
+        CycleButton<String> button = ClientCompat.choice(d -> d.isEmpty() ? text("microphone.default") : Component.literal(d.replace("OpenAL Soft on ", "")), PersonalOptions.microphone, devices,
+                0, 0, 310, text("microphone"), v -> {
                     PersonalOptions.microphone = v;
                     test.onNewMicrophone();
                 });

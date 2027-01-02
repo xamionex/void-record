@@ -1,5 +1,6 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
 import com.voidrecord.client.style.StyleScreen;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -24,8 +25,8 @@ public class SetupScreen extends PersonalScreen {
 
     /** Every tick. Other mods can have something like this too, so it waits until nothing else covers the title screen. */
     static void openOnce(Minecraft client) {
-        if (SKIP || PersonalOptions.setupDone || client.gui.overlay() != null || !(client.gui.screen() instanceof TitleScreen title)) return;
-        client.gui.setScreen(new SetupScreen(title));
+        if (SKIP || PersonalOptions.setupDone || ClientCompat.isLoading() || !(ClientCompat.screen() instanceof TitleScreen title)) return;
+        ClientCompat.open(new SetupScreen(title));
     }
 
     @Override
@@ -47,10 +48,10 @@ public class SetupScreen extends PersonalScreen {
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(new StyleScreen(title, new SetupScreen(lastScreen), () -> {
+        ClientCompat.open(new StyleScreen(title, new SetupScreen(lastScreen), () -> {
             PersonalOptions.setupDone = true;
             PersonalOptions.save();
-            minecraft.gui.setScreen(lastScreen);
+            ClientCompat.open(lastScreen);
         }));
     }
 }

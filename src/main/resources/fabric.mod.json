@@ -12,16 +12,16 @@
     "main": ["com.voidrecord.VoidRecord"],
     "client": ["com.voidrecord.client.VoidRecordClient"],
     "modmenu": ["com.voidrecord.client.ModMenuIntegration"],
-    "voicechat": ["com.voidrecord.client.VoiceChatIntegration"]
+    "voicechat": ["com.voidrecord.VoiceChatIntegration"]
   },
   "mixins": [
     { "config": "voidrecord.client.mixins.json", "environment": "client" }
   ],
   "depends": {
-    "fabricloader": ">=0.20.1",
-    "minecraft": "~26.4",
-    "java": ">=25",
-    "fabric-api": "*"
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${java}",
+    "fabric-api": ">=${fabric_api}"
   },
   "suggests": {
     "modmenu": "*",

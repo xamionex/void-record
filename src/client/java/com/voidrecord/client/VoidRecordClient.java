@@ -1,12 +1,13 @@
 package com.voidrecord.client;
 
+import com.voidrecord.client.compat.ClientCompat;
+import com.voidrecord.VoidRecord;
 import com.voidrecord.net.Payloads;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -18,6 +19,7 @@ public class VoidRecordClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         PersonalOptions.load();
+        VoidRecord.voiceChatMuted = Microphone::isVoiceChatMuted;
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Options.ID, (p, ctx) -> ClientOptions.accept(p));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.AllowedEffects.ID, (p, ctx) -> ClientOptions.acceptAllowedEffects(p.kinds()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.PlayerBusy.ID, (p, ctx) -> BusyPlayers.accept(p));
@@ -28,10 +30,10 @@ public class VoidRecordClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Tunings.ID, (p, ctx) -> p.tunings().forEach(ClientTakes::tune));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.OpenRecorder.ID, (p, ctx) -> Hearing.onOpen(p.key()));
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Imports.ID, (p, ctx) -> {
-            if (ctx.client().gui.screen() instanceof ImportScreen screen) screen.accept(p.sources());
+            if (ClientCompat.screen() instanceof ImportScreen screen) screen.accept(p.sources());
         });
         ClientPlayNetworking.registerGlobalReceiver(Payloads.ImportDone.ID, (p, ctx) -> {
-            if (ctx.client().gui.screen() instanceof ImportScreen screen) screen.accept(p);
+            if (ClientCompat.screen() instanceof ImportScreen screen) screen.accept(p);
         });
 
         // when joining instead of leaving, because the game drops everything that's scheduled while it leaves a world
@@ -57,7 +59,7 @@ public class VoidRecordClient implements ClientModInitializer {
     private static void addButton(Minecraft client, PauseScreen screen) {
         int bottom = 0;
         AbstractWidget other = null;
-        for (AbstractWidget widget : Screens.getWidgets(screen)) {
+        for (AbstractWidget widget : ClientCompat.widgets(screen)) {
             if (widget.getMessage().getContents() instanceof TranslatableContents text && text.getKey().equals("paintedvoid.pause_button")) other = widget;
             if (widget.getX() < screen.width / 2 + 102 && widget.getX() + widget.getWidth() > screen.width / 2 - 102) bottom = Math.max(bottom, widget.getY() + widget.getHeight());
         }
@@ -75,6 +77,6 @@ public class VoidRecordClient implements ClientModInitializer {
             x = y = 4;
             w = 98;
         }
-        Screens.getWidgets(screen).add(Button.builder(Component.translatable("voidrecord.do_over_sounds"), b -> client.gui.setScreen(new DoOverScreen(screen))).bounds(x, y, w, 20).build());
+        ClientCompat.widgets(screen).add(Button.builder(Component.translatable("voidrecord.do_over_sounds"), b -> ClientCompat.open(new DoOverScreen(screen))).bounds(x, y, w, 20).build());
     }
 }

@@ -3,8 +3,6 @@ package com.voidrecord.client;
 import com.voidrecord.VoidRecord;
 import com.voidrecord.audio.Pcm;
 import com.voidrecord.audio.Take;
-import net.minecraft.client.Minecraft;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC10;
@@ -60,7 +58,7 @@ public final class Microphone {
     private static void setQuiet(boolean value) {
         if (quiet == value) return;
         quiet = value;
-        for (SoundSource source : SoundSource.values()) Minecraft.getInstance().getSoundManager().refreshCategoryVolume(source);
+        RestartsSounds.engine().voidrecord$refreshVolumes();
     }
 
     /** Is everything the game plays silent right now, so that the microphone can't hear it? */

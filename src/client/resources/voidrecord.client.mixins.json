@@ -2,9 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.voidrecord.client.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_${java}",
   "client": [
-    "EntityRendererMixin",
+    "BusyPlayerMixin",
+    "ModListMixin",
     "SoundBufferLibraryMixin",
     "SoundEngineMixin",
     "SoundManagerAccessor",
@@ -12,7 +13,8 @@
     "StyleGraphicsMixin",
     "StyleScreenMixin",
     "StyleTextMixin",
-    "StyleTooltipAccessor"
+    "StyleTooltipAccessor",
+    "StyleTooltipMixin"
   ],
   "injectors": {
     "defaultRequire": 1
